@@ -21,16 +21,20 @@ I wanted a FileBot-style renamer as a small native program: drop a season or a f
 ## Features
 
 - **Names from the file.** Title, year, season and episode are recognised from names like `Twin.Peaks.S02E07.1080p.WEB-DL.mkv` or `Blade.Runner.1982.Final.Cut.mkv`. For unusual names, a [mask](#masks) such as `{n} - S{s}E{e} - *` says where each piece is.
-- **Names from the internet.** Official titles, years and episode names from [TMDB](https://www.themoviedb.org) for films and series, or from [TVmaze](https://www.tvmaze.com) for series, which needs no key at all. Files with the same title are looked up once; if the best match is wrong, pick another from the list.
+- **Names from the internet.** Official titles, years and episode names from [TMDB](https://www.themoviedb.org) for films and series, or from [TVmaze](https://www.tvmaze.com) for series, which needs no key at all. It is on from the first start. Files with the same title are looked up once; if the best match is wrong, pick another from the list, and if the title read from the file finds the wrong series, the pencil next to it searches with a title you type.
 - **Formats.** Placeholders and filters, `{n} - {s00e00}{t|prefix: - }`, with folders. Plex, Jellyfin and Kodi presets built in, your own saved with a name.
-- **Preview.** Every file with its new name and a status: ready, unchanged, already exists, duplicate name, missing data, not recognised. A summary at the top, and the fix written in the row.
+- **Preview.** Every file with its new name on the first line and, below, the folder it goes to and the name it had. Rows that need a look carry their status (already exists, duplicate name, missing data, not recognised) and the fix; ready rows stay clean. Click the *to review* counter to see only those.
 - **Fix by hand.** The pencil on a row opens the data of that one file (title, year, season, episode, episode title) and shows the name it will get.
 - **Move or copy.** Folders are created as needed. Subtitles and `.nfo` files with the same name travel with the video, language tag included (`Film.it.srt`). Nothing is ever overwritten. On Windows and macOS a name can change only in its capitals.
-- **Undo.** *Undo last* puts the files back and removes the folders it created, even after a restart.
+- **Undo.** The button says what it takes back, *Undo: 7 files renamed · 5 min ago*, puts the files back and removes the folders it created, even after a restart. `Ctrl+Z` does the same.
 - **Subtitles.** From [OpenSubtitles.com](https://www.opensubtitles.com), by file hash and by name, in the language you pick. You see the candidates (release, downloads, hash match) before downloading, and they are saved next to the video as `Name.<language>.srt`.
-- **Interface** in Italian and English. It remembers its language, formats, mask and destination. `Ctrl+O` adds files; files and folders can be passed on the command line.
+- **Interface** in Italian and English. It remembers its language, formats, mask, destination and recent folders, online data, *Move* or *Copy*, and the last subtitle language. Every button has a name for screen readers and keyboard focus is visible. Files and folders can be passed on the command line.
 
 <table>
+<tr>
+<td><img src="docs/preview.png" alt="The preview filtered to the five files to review: one already exists, four duplicate names, each with its fix" width="420"></td>
+<td><img src="docs/query.png" alt="Twin Peaks searched again with a title typed by hand, next to the other series" width="420"></td>
+</tr>
 <tr>
 <td><img src="docs/edit.png" alt="The pencil dialog: title and year typed by hand, and the name the file will get" width="420"></td>
 <td><img src="docs/options.png" alt="The Options panel: languages, series database, TMDB and OpenSubtitles keys" width="420"></td>
@@ -58,12 +62,26 @@ RenameBot is not code signed. See [Troubleshooting](#troubleshooting) if Windows
 
 ## Using it
 
+The left column follows the work: what the files are, how to name them, where to put them.
+
 1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line.
-2. **Check the data.** Without a mask, names are recognised automatically. Tick *Fill in from online data* for official titles and episode names, and change a match from the list under each title if needed. For a single stubborn file, use its pencil.
-3. **Pick a format:** a preset, or write your own and keep it with *Save as…*.
-4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; each row that needs a look says how to fix it.
-5. **Choose where and how:** *Next to the files* or a folder, *Move* or *Copy*, *With subtitles and .nfo*. Then *Rename N files*.
-6. **Next batch:** *Clear list*, at the top or in the *Done* bar after a rename.
+2. **Recognition.** Names are recognised automatically and, with *Fill in from online data*, completed with official titles and episode names. Each series or film has a list with the other matches; its pencil searches again with a title you type (`Enter` to search, `Esc` to give up). *Unusual names? Use a mask* opens the [mask](#masks), for names automatic recognition gets wrong. For a single stubborn file, use the pencil on its row.
+3. **Name format:** a preset. *Customise the formats* opens the two formats to write your own; keep it with *Save as…*.
+4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; click *N to review* to list only those, and each of them says how to fix it.
+5. **Destination:** *Next to the files*, a recent folder or *Choose folder…*; *Move* or *Copy*; *With subtitles and .nfo*. The bar at the bottom repeats where the files are going, next to *Rename N files* (`Ctrl+Enter`).
+6. **Next:** the *Done* bar after a rename offers *Search subtitles*, which opens the tab with the new names, and *Clear list* for the next batch.
+
+| Key | Does |
+| --- | --- |
+| `Ctrl+O` | add files |
+| `Ctrl+Enter` | rename the ready files; in the *Subtitles* tab, download the ticked subtitles |
+| `Ctrl+Z` | undo the last operation (outside text fields, where it undoes the typing) |
+| `Ctrl+,` | open or close *Options* |
+| `Esc` | close *Options*, the pencil dialog or the title search |
+| `Enter` | in the pencil dialog, apply |
+| `Tab` | move between controls; a button with the focus has a violet ring |
+
+*Options* saves every change as you make it and closes with ✕, `Esc`, `Ctrl+,` or a click outside. Changing the TMDB key, the series database or the title language searches again by itself.
 
 | Status | Meaning | What to do |
 | --- | --- | --- |
@@ -113,14 +131,14 @@ A mask describes the current name, without the extension, when automatic recogni
 ## Online data
 
 - **Films** come from TMDB. **Series** come from the database chosen in *Options*: TMDB, or TVmaze. Without a TMDB key, series go to TVmaze on their own.
-- Files with the same title form one group and are searched once. The best match prefers the year in the file name; the list under the title holds the others.
+- Files with the same title form one group and are searched once. The best match prefers the year in the file name; the list holds the others. If none is right, the pencil next to the list searches that group again with a title you type, and the title stays when you add more files.
 - Episode titles come per season. A season the database does not know (often season 0, the specials) is skipped, and the others still get their titles.
 - TMDB titles follow the *Title language* option (Italian or English) and fall back to the original; TVmaze titles are in English.
 - Answers are kept on disk for seven days, so going back to the same series costs no new requests.
 
 ## Subtitles
 
-1. In the *Subtitles* tab, pick a language (Italian, English, French, German, Spanish, Brazilian and European Portuguese, Russian, Japanese, Simplified Chinese).
+1. In the *Subtitles* tab, pick a language (Italian, English, French, German, Spanish, Brazilian and European Portuguese, Russian, Japanese, Simplified Chinese). The last one you picked is offered again next time.
 2. *Search subtitles* looks for every file by its hash (the most precise match) and by title, season and episode or year. Results with a matching hash come first.
 3. Each file shows its candidates: release name, language, downloads, `✓ hash` for an exact match, `HI` for the hearing impaired. Untick what you do not want.
 4. *Download N subtitles* saves them next to the videos as `Name.<language>.<extension>`, as they come, without converting the text. An existing file is never overwritten.
@@ -131,7 +149,7 @@ Free OpenSubtitles accounts have a daily download limit; RenameBot says so when 
 
 - Nothing is overwritten: not by a rename, not by a subtitle, not by an undo. A conflict stops that one file and is reported.
 - Moving between drives copies and then deletes the original; if the delete fails, the copy is removed again, so you never end up with two files.
-- *Undo last* takes back the whole last operation, linked files included, and removes the folders it had created once they are empty. If a file has meanwhile come back to its old place, undo leaves both alone and says so.
+- *Undo* takes back the whole last operation, linked files included, and removes the folders it had created once they are empty. If a file has meanwhile come back to its old place, undo leaves both alone and says so.
 - The history keeps the last 50 operations and is saved while the work is running, so it survives a crash or a restart. Two RenameBot windows open at once share it.
 - Long moves run in the background with a progress bar; the window stays usable.
 
@@ -152,7 +170,9 @@ I use RenameBot on my own collection. With TMDB data it matched and renamed a re
 
 **Not tried yet against the real service: downloading subtitles from OpenSubtitles.** Search, login and download are covered by tests against recorded answers, but I have not looked at a subtitle it fetched. A report is the most useful thing you can send me.
 
-About seventy automated tests run on Linux and Windows on every push: name recognition, masks, formats, the preview and its conflicts, moving and undoing on real files in temporary folders (two seasons at once, linked subtitles, a failed move, a name that changes only in its capitals on Windows), the history shared by two windows, and the TMDB, TVmaze and OpenSubtitles clients against recorded answers. The window is checked under a virtual display on Linux.
+Accessibility is checked by tests on what the window hands to screen readers (a name and a role for every button drawn by RenameBot, the selected tab, the active filter) and on the focus ring; I have not yet tried it with Narrator or Orca.
+
+About seventy-five automated tests run on Linux and Windows on every push: name recognition, masks, formats, the preview and its conflicts, moving and undoing on real files in temporary folders (two seasons at once, linked subtitles, a failed move, a name that changes only in its capitals on Windows), the history shared by two windows, and the TMDB, TVmaze and OpenSubtitles clients against recorded answers. The window is checked under a virtual display on Linux.
 
 ## Troubleshooting
 
@@ -204,7 +224,8 @@ Bug reports are welcome. Please include the RenameBot version, your system (Wind
 - Anime with absolute episode numbers are not understood; season and episode are. A file holding two episodes (`S01E01E02`) is named after the first.
 - TVmaze titles are in English only.
 - The command line opens files in the window; there is no renaming without the window.
-- Linux: dropping files on the window does not work under native Wayland, and the window is drawn by RenameBot (title bar included), not by the desktop.
+- Linux: dropping files on the window does not work under native Wayland.
+- The window is drawn by RenameBot, title bar included, not by the system. Double-click and right-click on the title bar work as usual; the snap layouts Windows 11 shows over the maximise button do not (`Win+arrow` keys do).
 
 ## Credits
 

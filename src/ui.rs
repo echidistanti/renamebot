@@ -4,8 +4,8 @@
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Margin, Painter, PointerButton, Pos2, Rect,
-    ResizeDirection, Response, RichText, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
-    ViewportCommand, pos2, vec2,
+    ResizeDirection, Response, RichText, Role, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
+    ViewportCommand, WidgetInfo, pos2, vec2,
 };
 
 pub const BG: Color32 = Color32::from_rgb(0x1a, 0x1c, 0x1e);
@@ -176,6 +176,49 @@ impl Kind {
 
 /// Pulsante arrotondato. `size` è la dimensione del testo, così l'azione principale può essere più grande.
 pub fn pill(ui: &mut Ui, text: &str, kind: Kind, size: f32) -> Response {
+    pill_as(ui, text, kind, size, None)
+}
+
+/// Una scheda: per i lettori di schermo è una scheda, selezionata o no.
+pub fn tab(ui: &mut Ui, text: &str, selected: bool) -> Response {
+    let kind = if selected { Kind::Selected } else { Kind::Soft };
+    pill_as(ui, text, kind, 14.0, Some((Role::Tab, selected)))
+}
+
+/// Una delle scelte che si escludono a vicenda (Sposta o Copia): si legge come opzione.
+pub fn segment(ui: &mut Ui, text: &str, selected: bool) -> Response {
+    let kind = if selected { Kind::Selected } else { Kind::Soft };
+    pill_as(ui, text, kind, 14.0, Some((Role::RadioButton, selected)))
+}
+
+/// Anello attorno al controllo che ha il fuoco della tastiera. Il clic col mouse non dà il fuoco,
+/// quindi l'anello compare solo a chi si muove con Tab.
+fn focus_ring(ui: &Ui, resp: &Response, rect: Rect) {
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(2.5),
+            CornerRadius::same(255),
+            Stroke::new(2.0, ACCENT_TEXT),
+            StrokeKind::Outside,
+        );
+    }
+}
+
+/// Il nome che il lettore di schermo legge; `selected` per schede e scelte esclusive.
+/// Una scheda si dice "selezionata", una scelta o un filtro "attivo".
+fn describe(resp: &Response, enabled: bool, label: &str, role: Option<(Role, bool)>) {
+    match role {
+        Some((Role::Tab, sel)) => {
+            resp.widget_info(|| WidgetInfo::labeled(Role::Tab, enabled, label));
+            resp.ctx
+                .accesskit_node_builder(resp.id, |b| b.set_selected(sel));
+        }
+        Some((r, sel)) => resp.widget_info(|| WidgetInfo::selected(r, enabled, sel, label)),
+        None => resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label)),
+    }
+}
+
+fn pill_as(ui: &mut Ui, text: &str, kind: Kind, size: f32, role: Option<(Role, bool)>) -> Response {
     let (fg, fill, hover, stroke) = kind.colors();
     let galley = ui
         .painter()
@@ -213,7 +256,9 @@ pub fn pill(ui: &mut Ui, text: &str, kind: Kind, size: f32) -> Response {
         };
         ui.painter()
             .galley_with_override_text_color(at, galley, text_color);
+        focus_ring(ui, &resp, rect);
     }
+    describe(&resp, ui.is_enabled(), text, role);
     if resp.hovered() && ui.is_enabled() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -247,6 +292,15 @@ pub fn heading(ui: &mut Ui, text: &str) {
 /// Una breve etichetta su una capsula colorata: lo stato di un file, un conteggio.
 /// Disegnata a mano, così ha sempre la stessa altezza in qualunque riga.
 pub fn chip(ui: &mut Ui, text: &str, color: Color32) -> Response {
+    chip_impl(ui, text, color, None)
+}
+
+/// Un chip che si può premere per filtrare; `on` lo mostra attivo, con il contorno.
+pub fn chip_toggle(ui: &mut Ui, text: &str, color: Color32, on: bool) -> Response {
+    chip_impl(ui, text, color, Some(on))
+}
+
+fn chip_impl(ui: &mut Ui, text: &str, color: Color32, toggle: Option<bool>) -> Response {
     let mix = |a: u8, b: u8| (a as f32 * 0.82 + b as f32 * 0.18) as u8;
     let fill = Color32::from_rgb(
         mix(BG.r(), color.r()),
@@ -256,12 +310,37 @@ pub fn chip(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), FontId::proportional(12.5), color);
-    let (rect, resp) = ui.allocate_exact_size(galley.size() + vec2(18.0, 6.0), Sense::hover());
+    let sense = if toggle.is_some() {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(galley.size() + vec2(18.0, 6.0), sense);
     if ui.is_rect_visible(rect) {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(255), fill);
+        let on = toggle == Some(true);
+        let hot = toggle.is_some() && resp.hovered();
+        let stroke = if on || hot {
+            Stroke::new(1.0, color)
+        } else {
+            Stroke::NONE
+        };
+        ui.painter().rect(
+            rect,
+            CornerRadius::same(255),
+            fill,
+            stroke,
+            StrokeKind::Inside,
+        );
         ui.painter()
             .galley(rect.center() - galley.size() / 2.0, galley, color);
+        focus_ring(ui, &resp, rect);
+        if hot {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+    }
+    match toggle {
+        Some(on) => describe(&resp, ui.is_enabled(), text, Some((Role::Button, on))),
+        None => resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, text)),
     }
     resp
 }
@@ -271,8 +350,9 @@ fn cross_lines(p: &Painter, c: Pos2, d: f32, stroke: Stroke) {
     p.line_segment([c + vec2(-d, d), c + vec2(d, -d)], stroke);
 }
 
-/// Una "x" tonda per chiudere o togliere qualcosa.
-pub fn close(ui: &mut Ui) -> Response {
+/// Una "x" tonda per chiudere o togliere qualcosa. `label` è ciò che fa, letto dal lettore di schermo
+/// e mostrato come suggerimento.
+pub fn close(ui: &mut Ui, label: &str) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
     if ui.is_rect_visible(rect) {
         let hot = resp.hovered();
@@ -285,11 +365,13 @@ pub fn close(ui: &mut Ui) -> Response {
             4.5,
             Stroke::new(1.6, if hot { TEXT } else { MUTED }),
         );
+        focus_ring(ui, &resp, rect);
         if hot {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
     }
-    resp
+    describe(&resp, ui.is_enabled(), label, None);
+    resp.on_hover_text(label)
 }
 
 /// Barra di avanzamento sottile. Senza frazione un segmento corto va avanti e indietro.
@@ -358,7 +440,6 @@ pub fn empty_icon(ui: &mut Ui, hot: bool) {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Icon {
-    Folder,
     Pencil,
     Close,
     Minimize,
@@ -405,24 +486,12 @@ pub fn draw_icon(p: &Painter, c: Pos2, icon: Icon, color: Color32) {
                 Stroke::NONE,
             ));
         }
-        Icon::Folder => {
-            p.add(Shape::closed_line(
-                vec![
-                    at(-8.0, -5.5),
-                    at(-3.0, -5.5),
-                    at(-1.0, -3.0),
-                    at(8.0, -3.0),
-                    at(8.0, 6.0),
-                    at(-8.0, 6.0),
-                ],
-                st(1.7),
-            ));
-        }
     }
 }
 
 /// Pulsante tondo con un'icona; `on` la colora d'accento (per esempio: dati corretti a mano).
-pub fn icon_button(ui: &mut Ui, icon: Icon, on: bool, size: f32) -> Response {
+/// `label` dice cosa fa: lo legge il lettore di schermo e compare come suggerimento.
+pub fn icon_button(ui: &mut Ui, icon: Icon, on: bool, size: f32, label: &str) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
     if ui.is_rect_visible(rect) {
         let enabled = ui.is_enabled();
@@ -448,16 +517,27 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, on: bool, size: f32) -> Response {
                 color.gamma_multiply(0.4)
             },
         );
+        focus_ring(ui, &resp, rect);
     }
+    describe(&resp, ui.is_enabled(), label, None);
     if resp.hovered() && ui.is_enabled() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    resp
+    resp.on_hover_text(label)
 }
 
 /// Pulsante della barra del titolo. `danger` diventa rosso sotto il puntatore, come la chiusura di Windows.
-fn window_button(ui: &mut Ui, icon: Icon, danger: bool) -> Response {
+fn window_button(ui: &mut Ui, icon: Icon, danger: bool, label: &str) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(46.0, ui.available_height()), Sense::click());
+    describe(&resp, true, label, None);
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.shrink(3.0),
+            CornerRadius::same(4),
+            Stroke::new(2.0, ACCENT_TEXT),
+            StrokeKind::Inside,
+        );
+    }
     if resp.hovered() {
         let fill = if danger {
             Color32::from_rgb(0xe8, 0x11, 0x23)
@@ -472,14 +552,22 @@ fn window_button(ui: &mut Ui, icon: Icon, danger: bool) -> Response {
         MUTED
     };
     draw_icon(ui.painter(), rect.center(), icon, color);
-    resp
+    resp.on_hover_text(label)
 }
 
 pub const TITLE_HEIGHT: f32 = 34.0;
 
+/// Le parole della barra del titolo, nella lingua dell'interfaccia.
+pub struct TitleWords<'a> {
+    pub minimize: &'a str,
+    pub maximize: &'a str,
+    pub restore: &'a str,
+    pub close: &'a str,
+}
+
 /// La finestra non ha la cornice del sistema, quindi questa barra fa ciò che faceva la cornice:
-/// nome, spostamento, riduzione, ingrandimento, chiusura.
-pub fn title_bar(ui: &mut Ui, name: &str, minimize: &str, maximize: &str, restore: &str) {
+/// nome, spostamento, riduzione, ingrandimento, chiusura, e il menu della finestra col tasto destro.
+pub fn title_bar(ui: &mut Ui, name: &str, w: &TitleWords) {
     let ctx = ui.ctx().clone();
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
     let bar = ui.max_rect();
@@ -495,6 +583,20 @@ pub fn title_bar(ui: &mut Ui, name: &str, minimize: &str, maximize: &str, restor
     if drag.double_clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
     }
+    // Il menu che la cornice del sistema mostra col tasto destro.
+    drag.context_menu(|ui| {
+        if ui.button(w.minimize).clicked() {
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+        }
+        let size = if maximized { w.restore } else { w.maximize };
+        if ui.button(size).clicked() {
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+        }
+        ui.separator();
+        if ui.button(w.close).clicked() {
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
+    });
     let p = ui.painter();
     // L'icona del programma in piccolo: tessera viola con la bobina bianca.
     let mid = pos2(bar.left() + 25.0, bar.center().y);
@@ -514,21 +616,18 @@ pub fn title_bar(ui: &mut Ui, name: &str, minimize: &str, maximize: &str, restor
 
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        if window_button(ui, Icon::Close, true).clicked() {
+        if window_button(ui, Icon::Close, true, w.close).clicked() {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
         let (icon, tip) = if maximized {
-            (Icon::Restore, restore)
+            (Icon::Restore, w.restore)
         } else {
-            (Icon::Maximize, maximize)
+            (Icon::Maximize, w.maximize)
         };
-        if window_button(ui, icon, false).on_hover_text(tip).clicked() {
+        if window_button(ui, icon, false, tip).clicked() {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
         }
-        if window_button(ui, Icon::Minimize, false)
-            .on_hover_text(minimize)
-            .clicked()
-        {
+        if window_button(ui, Icon::Minimize, false, w.minimize).clicked() {
             ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
         }
     });
@@ -603,6 +702,84 @@ pub fn border(ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ruolo, nome e stato (selezionato o attivo) di ogni elemento, come li riceve il lettore di schermo.
+    fn accessible(draw: impl FnMut(&mut Ui)) -> Vec<(Role, String, Option<bool>)> {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut out = ctx.run_ui(Default::default(), draw);
+        out.textures_delta.clear();
+        let update = out
+            .platform_output
+            .accesskit_update
+            .expect("albero accessibile");
+        update
+            .nodes
+            .iter()
+            .filter_map(|(_, n)| {
+                // Il testo di un'etichetta arriva come valore, quello di un controllo come nome.
+                let label = n.label().or(n.value())?.to_string();
+                let state = n
+                    .is_selected()
+                    .or(n.toggled().map(|t| t == egui::accesskit::Toggled::True));
+                Some((n.role(), label, state))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn i_controlli_disegnati_a_mano_hanno_un_nome() {
+        let nodes = accessible(|ui| {
+            pill(ui, "Rinomina 7 file", Kind::Primary, 16.0);
+            icon_button(ui, Icon::Pencil, false, 26.0, "Correggi i dati");
+            close(ui, "Togli dall'elenco");
+            tab(ui, "Sottotitoli", true);
+            segment(ui, "Copia", false);
+            chip(ui, "2 da rivedere", WARN);
+            chip_toggle(ui, "3 da rivedere", WARN, true);
+        });
+        let has = |r: Role, l: &str, s: Option<bool>| {
+            assert!(
+                nodes.contains(&(r, l.to_string(), s)),
+                "manca {r:?} «{l}» in {nodes:?}"
+            );
+        };
+        has(Role::Button, "Rinomina 7 file", None);
+        has(Role::Button, "Correggi i dati", None);
+        has(Role::Button, "Togli dall'elenco", None);
+        has(Role::Tab, "Sottotitoli", Some(true));
+        has(Role::RadioButton, "Copia", Some(false));
+        has(Role::Label, "2 da rivedere", None);
+        has(Role::Button, "3 da rivedere", Some(true));
+    }
+
+    #[test]
+    fn il_fuoco_della_tastiera_si_vede() {
+        let ctx = egui::Context::default();
+        let frame = |want_focus: bool| {
+            let input = egui::RawInput {
+                focused: true,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let r = pill(ui, "Rinomina", Kind::Primary, 16.0);
+                if want_focus {
+                    r.request_focus();
+                }
+            });
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .filter(|c| {
+                    matches!(&c.shape, Shape::Rect(r)
+                        if r.stroke.color == ACCENT_TEXT && r.stroke.width == 2.0)
+                })
+                .count()
+        };
+        assert_eq!(frame(false), 0, "senza fuoco nessun anello");
+        frame(true);
+        assert_eq!(frame(false), 1, "con il fuoco compare l'anello");
+    }
 
     #[test]
     fn i_bordi_indicano_il_lato_o_l_angolo() {

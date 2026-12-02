@@ -3,6 +3,7 @@
 
 use crate::fsx::write_atomic;
 use crate::i18n::Lang;
+use crate::ops::Action;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -92,8 +93,20 @@ pub struct Config {
     pub fmt_episode: String,
     pub fmt_movie: String,
     pub dest: String,
+    /// Ultime cartelle di destinazione scelte, la più recente per prima.
+    pub recent_dests: Vec<String>,
     pub presets: Vec<Preset>,
+    /// Completare con i dati online: acceso di serie, perché TVmaze non chiede chiavi.
+    pub online: bool,
+    pub action: Action,
+    /// Portare con il video sottotitoli e .nfo con lo stesso nome.
+    pub with_sidecars: bool,
+    /// Ultima lingua scelta per i sottotitoli (codice OpenSubtitles), vuota se mai scelta.
+    pub sub_lang: String,
 }
+
+/// Quante cartelle recenti si ricordano.
+const RECENT_DESTS: usize = 5;
 
 impl Default for Config {
     fn default() -> Self {
@@ -109,7 +122,12 @@ impl Default for Config {
             fmt_episode: builtin_presets()[0].episode.clone(),
             fmt_movie: builtin_presets()[0].movie.clone(),
             dest: String::new(),
+            recent_dests: Vec::new(),
             presets: Vec::new(),
+            online: true,
+            action: Action::Move,
+            with_sidecars: true,
+            sub_lang: String::new(),
         }
     }
 }
@@ -138,6 +156,14 @@ impl Config {
             Some(p) => *p = preset,
             None => self.presets.push(preset),
         }
+    }
+
+    /// Sceglie una cartella di destinazione e la mette in cima alle recenti.
+    pub fn choose_dest(&mut self, dir: String) {
+        self.recent_dests.retain(|d| *d != dir);
+        self.recent_dests.insert(0, dir.clone());
+        self.recent_dests.truncate(RECENT_DESTS);
+        self.dest = dir;
     }
 
     /// Codice lingua nel formato richiesto da TMDB ("it-IT").
@@ -180,6 +206,24 @@ mod tests {
             "formato mancante: quello di Plex"
         );
         assert_eq!(Config::load(&d.path().join("no.json")), Config::default());
+        assert!(
+            l.online,
+            "un file vecchio, senza la voce, accende i dati online"
+        );
+        assert!(l.with_sidecars);
+        assert_eq!(l.action, Action::Move);
+    }
+
+    #[test]
+    fn cartelle_recenti() {
+        let mut c = Config::default();
+        for d in ["a", "b", "c", "d", "e", "f"] {
+            c.choose_dest(d.into());
+        }
+        assert_eq!(c.dest, "f");
+        assert_eq!(c.recent_dests, ["f", "e", "d", "c", "b"]);
+        c.choose_dest("c".into());
+        assert_eq!(c.recent_dests, ["c", "f", "e", "d", "b"], "senza doppioni");
     }
 
     #[test]

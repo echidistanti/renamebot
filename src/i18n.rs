@@ -22,6 +22,14 @@ impl Lang {
     }
 }
 
+/// "file" accordato al numero: in italiano non cambia, in inglese sì.
+pub fn files_word(lang: Lang, n: usize) -> &'static str {
+    match (lang, n) {
+        (Lang::En, 1) => "file",
+        _ => tr(lang, "files_count"),
+    }
+}
+
 /// Restituisce il testo per `key` nella lingua scelta. Una chiave sconosciuta torna com'è.
 pub fn tr(lang: Lang, key: &'static str) -> &'static str {
     let (it, en) = match key {
@@ -40,6 +48,10 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
             "Adds every video in the folder, subfolders included",
         ),
         "options" => ("Opzioni", "Options"),
+        "tip_options" => (
+            "Chiavi, lingue e database (Ctrl+,)",
+            "Keys, languages and databases (Ctrl+,)",
+        ),
         "tab_rename" => ("Rinomina", "Rename"),
         "tab_subs" => ("Sottotitoli", "Subtitles"),
         "clear" => ("Svuota elenco", "Clear list"),
@@ -57,8 +69,12 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
             "Pick single files or whole folders: videos in subfolders are found too.",
         ),
         // Lettura dei nomi
-        "card_reading" => ("Lettura dei nomi", "Reading the names"),
-        "mask" => ("Maschera (facoltativa)", "Mask (optional)"),
+        "card_reading" => ("Riconoscimento", "Recognition"),
+        "mask_section" => (
+            "Nomi insoliti? Usa una maschera",
+            "Unusual names? Use a mask",
+        ),
+        "mask" => ("Maschera", "Mask"),
         "mask_hint" => ("es. {n} - S{s}E{e} - *", "e.g. {n} - S{s}E{e} - *"),
         "mask_help" => (
             "Vuota: titolo, anno, stagione ed episodio li riconosco da solo. Con una maschera indichi dove stanno; * salta il resto.",
@@ -70,6 +86,13 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
             "Official titles and episode names from TMDB for films and from the database chosen in the options for series.",
         ),
         "search_again" => ("Cerca di nuovo", "Search again"),
+        "search" => ("Cerca", "Search"),
+        "query_edit" => ("Cerca con un altro titolo", "Search with another title"),
+        "query_hint" => ("Titolo da cercare", "Title to search for"),
+        "fix_query" => (
+            "prova con un altro titolo: premi la matita",
+            "try another title: press the pencil",
+        ),
         "searching" => ("ricerca in corso…", "searching…"),
         // Formato
         "card_format" => ("Formato dei nomi", "Name format"),
@@ -82,6 +105,7 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "fmt_episode" => ("Serie", "Series"),
         "fmt_movie" => ("Film", "Films"),
         "errors" => ("Errore nel formato", "Format error"),
+        "fmt_custom" => ("Personalizza i formati", "Customise the formats"),
         "placeholders" => ("Segnaposto e filtri", "Placeholders and filters"),
         "ph_n" => (
             "titolo del film o della serie",
@@ -113,6 +137,11 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "card_preview" => ("Anteprima", "Preview"),
         "sum_ready" => ("pronti", "ready"),
         "sum_review" => ("da rivedere", "to review"),
+        "show_review" => (
+            "Mostra solo i file da rivedere",
+            "Show only the files to review",
+        ),
+        "show_all" => ("Mostra tutti i file", "Show all files"),
         "sum_same" => ("invariati", "unchanged"),
         "st_ok" => ("Pronto", "Ready"),
         "st_same" => ("Invariato", "Unchanged"),
@@ -176,10 +205,11 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "apply_edit" => ("Applica", "Apply"),
         "from" => ("da", "from"),
         "remove" => ("Togli dall'elenco", "Remove from the list"),
-        // Barra in basso
+        // Destinazione e barra in basso
         "dest" => ("Destinazione", "Destination"),
         "dest_next" => ("Accanto ai file", "Next to the files"),
-        "dest_pick" => ("Scegli la cartella", "Choose the folder"),
+        "dest_recent" => ("Recenti", "Recent"),
+        "dest_choose" => ("Scegli cartella…", "Choose folder…"),
         "act_move" => ("Sposta", "Move"),
         "act_copy" => ("Copia", "Copy"),
         "sidecars" => ("Con sottotitoli e .nfo", "With subtitles and .nfo"),
@@ -189,11 +219,23 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         ),
         "do_rename" => ("Rinomina", "Rename"),
         "do_copy" => ("Copia", "Copy"),
-        "undo" => ("Annulla l'ultima", "Undo last"),
-        "tip_undo" => (
-            "Rimette i file com'erano prima dell'ultima operazione, anche dopo un riavvio",
-            "Puts the files back as they were before the last operation, even after a restart",
+        "tip_rename" => (
+            "Applica ai file pronti (Ctrl+Invio)",
+            "Applies to the ready files (Ctrl+Enter)",
         ),
+        "undo" => ("Annulla", "Undo"),
+        "undo_renamed" => ("rinominati", "renamed"),
+        "undo_copied" => ("copiati", "copied"),
+        "tip_undo" => (
+            "Rimette i file com'erano prima di questa operazione, anche dopo un riavvio (Ctrl+Z)",
+            "Puts the files back as they were before this operation, even after a restart (Ctrl+Z)",
+        ),
+        "ago_now" => ("adesso", "just now"),
+        "ago_min" => ("min fa", "min ago"),
+        "ago_hour" => ("1 ora fa", "1 hour ago"),
+        "ago_hours" => ("ore fa", "hours ago"),
+        "ago_day" => ("1 giorno fa", "1 day ago"),
+        "ago_days" => ("giorni fa", "days ago"),
         // Avanzamento ed esito
         "working" => ("Rinomina in corso", "Renaming"),
         "undoing" => ("Annullamento in corso", "Undoing"),
@@ -208,6 +250,10 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "sub_lang_pick" => ("scegli una lingua…", "choose a language…"),
         "sub_search" => ("Cerca sottotitoli", "Search subtitles"),
         "sub_download" => ("Scarica", "Download"),
+        "tip_sub_download" => (
+            "Scarica i sottotitoli spuntati (Ctrl+Invio)",
+            "Downloads the ticked subtitles (Ctrl+Enter)",
+        ),
         "subs_word" => ("sottotitoli", "subtitles"),
         "card_subs" => ("Sottotitoli", "Subtitles"),
         "sub_found" => ("Trovato", "Found"),
@@ -329,5 +375,8 @@ mod tests {
         assert_eq!(tr(Lang::It, "clear"), "Svuota elenco");
         assert_eq!(tr(Lang::En, "clear"), "Clear list");
         assert_eq!(tr(Lang::It, "chiave_inesistente"), "chiave_inesistente");
+        assert_eq!(files_word(Lang::En, 1), "file");
+        assert_eq!(files_word(Lang::En, 2), "files");
+        assert_eq!(files_word(Lang::It, 1), "file");
     }
 }

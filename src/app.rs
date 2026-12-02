@@ -6,7 +6,7 @@ use eframe::egui::{self, Margin, RichText, Stroke};
 use renamebot::config::{Config, Preset, Provider, builtin_presets};
 use renamebot::error::Error;
 use renamebot::http::{Cached, Http, Ureq};
-use renamebot::i18n::{Lang, tr};
+use renamebot::i18n::{Lang, files_word, tr};
 use renamebot::mask::Mask;
 use renamebot::metadata::{self, Candidate, Episode, GroupSpec};
 use renamebot::ops::{self, Action, Batch, History, Report};
@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const VIDEO_EXT: &[&str] = &[
     "mkv", "mp4", "avi", "mov", "m4v", "wmv", "ts", "mpg", "mpeg", "webm", "flv",
@@ -75,6 +75,8 @@ struct Group {
     selected: usize,
     episodes: Vec<Episode>,
     state: GroupState,
+    /// Numero della ricerca in corso: le risposte di ricerche superate si scartano.
+    generation: u64,
 }
 
 type Found = Result<(Vec<Candidate>, usize, Vec<Episode>), Error>;
@@ -82,11 +84,13 @@ type Found = Result<(Vec<Candidate>, usize, Vec<Episode>), Error>;
 enum Msg {
     Found {
         key: String,
+        generation: u64,
         res: Found,
     },
     Episodes {
         key: String,
         idx: usize,
+        generation: u64,
         res: Result<Vec<Episode>, Error>,
     },
     SubFound {
@@ -127,6 +131,36 @@ impl Notify {
 struct Notice {
     text: String,
     bad: bool,
+    /// Viene da una rinomina riuscita: il passo dopo può essere cercare i sottotitoli.
+    after_rename: bool,
+}
+
+impl Notice {
+    fn bad(text: String) -> Self {
+        Self {
+            text,
+            bad: true,
+            after_rename: false,
+        }
+    }
+}
+
+/// Ciò che decide la ricerca online: se cambia nelle opzioni, la ricerca si rifà.
+#[derive(PartialEq)]
+struct SearchSettings {
+    tmdb_key: String,
+    provider: Provider,
+    meta_lang: String,
+}
+
+impl SearchSettings {
+    fn of(c: &Config) -> Self {
+        Self {
+            tmdb_key: c.tmdb_key.clone(),
+            provider: c.provider,
+            meta_lang: c.meta_lang.clone(),
+        }
+    }
 }
 
 /// Il riquadro per correggere a mano i dati di un file.
@@ -149,21 +183,29 @@ pub struct App {
     mask_error: Option<String>,
     format_error: Option<String>,
     show_options: bool,
+    /// Le impostazioni di ricerca e l'account OpenSubtitles com'erano all'apertura delle opzioni.
+    options_opened_with: Option<(SearchSettings, (String, String, String))>,
     /// Nome del preset da salvare, mentre lo si scrive.
     save_as: Option<String>,
     /// Dati corretti a mano, per file: prendono il posto di quelli riconosciuti.
     overrides: HashMap<PathBuf, MediaInfo>,
     editing: Option<Editing>,
-    action: Action,
-    with_sidecars: bool,
     history: History,
     history_path: Option<PathBuf>,
     notice: Option<Notice>,
     busy: Option<Busy>,
     meta_http: Arc<dyn Http>,
     subs_http: Arc<dyn Http>,
-    online: bool,
     groups: Vec<Group>,
+    /// Titoli di ricerca scritti a mano, per gruppo: restano anche quando si aggiungono file.
+    queries: HashMap<String, String>,
+    /// Il titolo di un gruppo mentre lo si corregge: chiave del gruppo e testo.
+    query_edit: Option<(String, String)>,
+    /// Il campo del titolo appena aperto prende il fuoco al prossimo disegno.
+    focus_query: bool,
+    generation: u64,
+    /// L'anteprima mostra solo i file da rivedere.
+    only_review: bool,
     revision: u64,
     notify: Notify,
     rx: Receiver<Msg>,
@@ -195,19 +237,22 @@ impl App {
             mask_error: None,
             format_error: None,
             show_options: false,
+            options_opened_with: None,
             save_as: None,
             overrides: HashMap::new(),
             editing: None,
-            action: Action::Move,
-            with_sidecars: true,
             history,
             history_path,
             notice: None,
             busy: None,
             meta_http: Arc::new(Cached::new(Ureq::default(), cache_dir, week)),
             subs_http: Arc::new(Ureq::default()),
-            online: false,
             groups: Vec::new(),
+            queries: HashMap::new(),
+            query_edit: None,
+            focus_query: false,
+            generation: 0,
+            only_review: false,
             revision: 0,
             notify: Notify {
                 tx,
@@ -219,9 +264,11 @@ impl App {
             sub_rows: Vec::new(),
             session: Arc::new(Mutex::new(None)),
         };
+        app.sub_lang = LANGS.iter().position(|(c, _)| *c == app.config.sub_lang);
         for p in open {
             app.add_path(&p);
         }
+        app.after_add();
         app
     }
 
@@ -239,10 +286,10 @@ impl App {
         if let Some(p) = &self.config_path
             && let Err(e) = self.config.save(p)
         {
-            self.notice = Some(Notice {
-                text: format!("{}: {e}", tr(self.lang(), "msg_settings_not_saved")),
-                bad: true,
-            });
+            self.notice = Some(Notice::bad(format!(
+                "{}: {e}",
+                tr(self.lang(), "msg_settings_not_saved")
+            )));
         }
     }
 
@@ -301,7 +348,7 @@ impl App {
             c.fmt_movie,
             c.dest,
             self.files.len(),
-            self.online,
+            c.online,
             self.revision,
             c.ui_lang
         );
@@ -319,7 +366,7 @@ impl App {
             (Ok(e), Ok(m), Ok(mask)) => {
                 let dest = self.config.dest.trim();
                 let dest = (!dest.is_empty()).then(|| PathBuf::from(dest));
-                let (groups, online) = (&self.groups, self.online);
+                let (groups, online) = (&self.groups, self.config.online);
                 self.plan = build_plan(
                     &self.files,
                     &Formats {
@@ -339,6 +386,7 @@ impl App {
     }
 
     /// Raggruppa i file per titolo e avvia la ricerca online in un thread.
+    /// I titoli corretti a mano restano quelli scelti.
     fn start_search(&mut self) {
         let Ok(mask) = self.compile_mask() else {
             return;
@@ -348,7 +396,14 @@ impl App {
             .iter()
             .filter_map(|f| info_from_name(mask.as_ref(), f))
             .collect();
-        let specs = metadata::group_files(&infos);
+        let mut specs = metadata::group_files(&infos);
+        for spec in specs.iter_mut() {
+            if let Some(q) = self.queries.get(&spec.key) {
+                spec.query = q.clone();
+            }
+        }
+        self.generation += 1;
+        let generation = self.generation;
         self.groups = specs
             .iter()
             .map(|spec| Group {
@@ -357,9 +412,39 @@ impl App {
                 selected: 0,
                 episodes: Vec::new(),
                 state: GroupState::Loading,
+                generation,
             })
             .collect();
+        self.query_edit = None;
         self.revision += 1;
+        self.spawn_find(specs, generation);
+    }
+
+    /// Rifà la ricerca di un solo gruppo con il titolo scritto a mano.
+    fn search_group(&mut self, key: &str, query: &str) {
+        let query = query.trim().to_string();
+        if query.is_empty() {
+            return;
+        }
+        self.generation += 1;
+        let generation = self.generation;
+        let Some(g) = self.groups.iter_mut().find(|g| g.spec.key == key) else {
+            return;
+        };
+        g.spec.query = query.clone();
+        g.candidates.clear();
+        g.episodes.clear();
+        g.selected = 0;
+        g.state = GroupState::Loading;
+        g.generation = generation;
+        let spec = g.spec.clone();
+        self.queries.insert(key.to_string(), query);
+        self.query_edit = None;
+        self.revision += 1;
+        self.spawn_find(vec![spec], generation);
+    }
+
+    fn spawn_find(&self, specs: Vec<GroupSpec>, generation: u64) {
         let (f, cfg, n) = (
             self.meta_http.clone(),
             self.config.clone(),
@@ -368,7 +453,12 @@ impl App {
         std::thread::spawn(move || {
             for spec in specs {
                 let res = metadata::find(f.as_ref(), &cfg, &spec);
-                if !n.send(Msg::Found { key: spec.key, res }) {
+                let key = spec.key;
+                if !n.send(Msg::Found {
+                    key,
+                    generation,
+                    res,
+                }) {
                     return;
                 }
             }
@@ -389,14 +479,20 @@ impl App {
             self.config.clone(),
             self.notify.clone(),
         );
-        let (key, cand, seasons) = (
+        let (key, cand, seasons, generation) = (
             g.spec.key.clone(),
             g.candidates[sel].clone(),
             g.spec.seasons.clone(),
+            g.generation,
         );
         std::thread::spawn(move || {
             let res = metadata::episodes(f.as_ref(), &cfg, &cand, &seasons);
-            n.send(Msg::Episodes { key, idx: sel, res });
+            n.send(Msg::Episodes {
+                key,
+                idx: sel,
+                generation,
+                res,
+            });
         });
     }
 
@@ -407,8 +503,13 @@ impl App {
         let mut jobs = Vec::new();
         self.sub_rows.clear();
         for f in &self.files {
-            let info =
-                Self::resolve_info(mask.as_ref(), self.online, &self.groups, &self.overrides, f);
+            let info = Self::resolve_info(
+                mask.as_ref(),
+                self.config.online,
+                &self.groups,
+                &self.overrides,
+                f,
+            );
             self.sub_rows.push(SubRow {
                 path: f.clone(),
                 state: SubState::Searching,
@@ -496,8 +597,8 @@ impl App {
         }
         self.busy = Some(Busy::Applying(0, total));
         let (action, side, hp, n) = (
-            self.action,
-            self.with_sidecars,
+            self.config.action,
+            self.config.with_sidecars,
             self.history_path.clone(),
             self.notify.clone(),
         );
@@ -529,10 +630,10 @@ impl App {
                     b
                 }
                 Err(e) => {
-                    self.notice = Some(Notice {
-                        text: format!("{}: {e}", tr(self.lang(), "msg_history_not_saved")),
-                        bad: true,
-                    });
+                    self.notice = Some(Notice::bad(format!(
+                        "{}: {e}",
+                        tr(self.lang(), "msg_history_not_saved")
+                    )));
                     return;
                 }
             },
@@ -597,8 +698,16 @@ impl App {
         while let Ok(msg) = self.rx.try_recv() {
             let l = self.lang();
             match msg {
-                Msg::Found { key, res } => {
-                    if let Some(g) = self.groups.iter_mut().find(|g| g.spec.key == key) {
+                Msg::Found {
+                    key,
+                    generation,
+                    res,
+                } => {
+                    if let Some(g) = self
+                        .groups
+                        .iter_mut()
+                        .find(|g| g.spec.key == key && g.generation == generation)
+                    {
                         match res {
                             Ok((c, best, eps)) => {
                                 g.candidates = c;
@@ -608,10 +717,7 @@ impl App {
                             }
                             Err(e) => {
                                 if is_setup_error(&e) {
-                                    self.notice = Some(Notice {
-                                        text: e.localized(l),
-                                        bad: true,
-                                    });
+                                    self.notice = Some(Notice::bad(e.localized(l)));
                                 }
                                 g.state = GroupState::Failed(e);
                             }
@@ -619,12 +725,15 @@ impl App {
                     }
                     self.revision += 1;
                 }
-                Msg::Episodes { key, idx, res } => {
-                    if let Some(g) = self
-                        .groups
-                        .iter_mut()
-                        .find(|g| g.spec.key == key && g.selected == idx)
-                    {
+                Msg::Episodes {
+                    key,
+                    idx,
+                    generation,
+                    res,
+                } => {
+                    if let Some(g) = self.groups.iter_mut().find(|g| {
+                        g.spec.key == key && g.selected == idx && g.generation == generation
+                    }) {
                         match res {
                             Ok(eps) => {
                                 g.episodes = eps;
@@ -646,10 +755,7 @@ impl App {
                             }
                             Err(e) => {
                                 if is_setup_error(&e) {
-                                    self.notice = Some(Notice {
-                                        text: e.localized(l),
-                                        bad: true,
-                                    });
+                                    self.notice = Some(Notice::bad(e.localized(l)));
                                 }
                                 r.state = SubState::Failed(e);
                             }
@@ -662,10 +768,7 @@ impl App {
                             Ok(p) => SubState::Saved(p),
                             Err(e) => {
                                 if is_setup_error(&e) {
-                                    self.notice = Some(Notice {
-                                        text: e.localized(l),
-                                        bad: true,
-                                    });
+                                    self.notice = Some(Notice::bad(e.localized(l)));
                                 }
                                 SubState::Failed(e)
                             }
@@ -685,7 +788,11 @@ impl App {
                     if let Err(e) = saved {
                         msg.push_str(&format!(" — {}: {e}", tr(l, "msg_history_not_saved")));
                     }
-                    self.notice = Some(Notice { text: msg, bad });
+                    self.notice = Some(Notice {
+                        text: msg,
+                        bad,
+                        after_rename: report.done > 0,
+                    });
                     self.follow_batch(&report.batch, true);
                     match &self.history_path {
                         Some(p) => self.history = History::load(p),
@@ -697,6 +804,7 @@ impl App {
                     self.notice = Some(Notice {
                         text: format!("{}{}", tr(l, "msg_undone"), self.errors_text(&errors)),
                         bad: !errors.is_empty(),
+                        after_rename: false,
                     });
                     self.follow_batch(&batch, false);
                 }
@@ -711,6 +819,9 @@ impl App {
         self.overrides.clear();
         self.sub_rows.clear();
         self.groups.clear();
+        self.queries.clear();
+        self.query_edit = None;
+        self.only_review = false;
         self.plan.clear();
         self.editing = None;
         self.notice = None;
@@ -719,7 +830,7 @@ impl App {
 
     /// Dopo aver aggiunto file: con i dati online attivi la ricerca riparte (la cache la rende leggera).
     fn after_add(&mut self) {
-        if self.online && !self.files.is_empty() {
+        if self.config.online && !self.files.is_empty() {
             self.start_search();
         }
     }
@@ -761,19 +872,90 @@ impl App {
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        let (open, esc) = ctx.input(|i| {
+        let (open, esc, comma, undo, enter) = ctx.input(|i| {
+            let cmd = i.modifiers.command;
             (
-                i.modifiers.command && i.key_pressed(egui::Key::O),
+                cmd && i.key_pressed(egui::Key::O),
                 i.key_pressed(egui::Key::Escape),
+                cmd && i.key_pressed(egui::Key::Comma),
+                cmd && !i.modifiers.shift && i.key_pressed(egui::Key::Z),
+                cmd && i.key_pressed(egui::Key::Enter),
             )
         });
-        if open && self.busy.is_none() {
+        let idle = self.busy.is_none();
+        if open && idle {
             self.pick_files();
         }
+        if comma {
+            self.toggle_options();
+        }
         if esc {
-            self.show_options = false;
+            if self.show_options {
+                self.close_options();
+            }
             self.save_as = None;
             self.editing = None;
+            self.query_edit = None;
+        }
+        // Mentre si scrive in un campo Ctrl+Z annulla il testo, e nessuna scorciatoia deve partire.
+        let free = !ctx.egui_wants_keyboard_input() && self.editing.is_none() && !self.show_options;
+        if !(free && idle) {
+            return;
+        }
+        if undo && !self.history.batches.is_empty() {
+            self.start_undo();
+        }
+        if enter {
+            let working = self
+                .sub_rows
+                .iter()
+                .any(|r| matches!(r.state, SubState::Searching | SubState::Downloading));
+            match self.view {
+                View::Rename if !working => self.start_apply(),
+                View::Subs if !working => self.sub_download(),
+                _ => {}
+            }
+        }
+    }
+
+    fn open_options(&mut self) {
+        let c = &self.config;
+        let account = (
+            c.os_api_key.clone(),
+            c.os_username.clone(),
+            c.os_password.clone(),
+        );
+        self.options_opened_with = Some((SearchSettings::of(c), account));
+        self.show_options = true;
+    }
+
+    /// Le opzioni si salvano a ogni modifica. Chiudendo, se è cambiato ciò che decide la ricerca
+    /// la si rifà, e se è cambiato l'account OpenSubtitles si rifà l'accesso.
+    fn close_options(&mut self) {
+        self.show_options = false;
+        self.save_config();
+        let Some((search, account)) = self.options_opened_with.take() else {
+            return;
+        };
+        let c = &self.config;
+        if (
+            c.os_api_key.clone(),
+            c.os_username.clone(),
+            c.os_password.clone(),
+        ) != account
+        {
+            *self.session.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        }
+        if search != SearchSettings::of(c) && c.online && !self.files.is_empty() {
+            self.start_search();
+        }
+    }
+
+    fn toggle_options(&mut self) {
+        if self.show_options {
+            self.close_options();
+        } else {
+            self.open_options();
         }
     }
 
@@ -801,8 +983,11 @@ impl App {
                 } else {
                     Kind::Soft
                 };
-                if ui::pill(ui, tr(l, "options"), kind, 15.0).clicked() {
-                    self.show_options = !self.show_options;
+                if ui::pill(ui, tr(l, "options"), kind, 15.0)
+                    .on_hover_text(tr(l, "tip_options"))
+                    .clicked()
+                {
+                    self.toggle_options();
                 }
             });
         });
@@ -813,12 +998,7 @@ impl App {
         let l = self.lang();
         ui.horizontal(|ui| {
             for (view, key) in [(View::Rename, "tab_rename"), (View::Subs, "tab_subs")] {
-                let kind = if self.view == view {
-                    Kind::Selected
-                } else {
-                    Kind::Soft
-                };
-                if ui::button(ui, tr(l, key), kind).clicked() {
+                if ui::tab(ui, tr(l, key), self.view == view).clicked() {
                     self.view = view;
                 }
             }
@@ -829,11 +1009,8 @@ impl App {
                             self.clear_all();
                         }
                     });
-                    ui.label(muted(format!(
-                        "{} {}",
-                        self.files.len(),
-                        tr(l, "files_count")
-                    )));
+                    let n = self.files.len();
+                    ui.label(muted(format!("{n} {}", files_word(l, n))));
                 }
             });
         });
@@ -885,85 +1062,185 @@ impl App {
         });
     }
 
-    fn reading_card(&mut self, ui: &mut egui::Ui) {
+    /// Riconoscimento: dati online, titoli trovati e, per i nomi insoliti, la maschera.
+    fn recognition_card(&mut self, ui: &mut egui::Ui) {
         let l = self.lang();
         ui::card(ui, Stroke::new(1.0, ui::LINE), |ui| {
-            ui::heading(ui, tr(l, "card_reading"));
-            ui.add_space(4.0);
-            ui.label(muted(tr(l, "mask")));
-            ui.add(
-                egui::TextEdit::singleline(&mut self.config.mask)
-                    .font(egui::TextStyle::Monospace)
-                    .hint_text(tr(l, "mask_hint"))
-                    .desired_width(f32::INFINITY),
-            );
-            if let Some(e) = &self.mask_error {
-                ui.label(RichText::new(e).size(13.0).color(ui::DANGER));
-            }
-            ui.add(egui::Label::new(muted(tr(l, "mask_help"))).wrap());
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui::heading(ui, tr(l, "card_reading"));
+                if self.config.online {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_enabled_ui(!self.files.is_empty(), |ui| {
+                            if ui::button(ui, tr(l, "search_again"), Kind::Ghost).clicked() {
+                                self.start_search();
+                            }
+                        });
+                    });
+                }
+            });
+            ui.add_space(2.0);
             if ui
-                .checkbox(&mut self.online, RichText::new(tr(l, "online")).strong())
+                .checkbox(
+                    &mut self.config.online,
+                    RichText::new(tr(l, "online")).strong(),
+                )
+                .on_hover_text(tr(l, "online_help"))
                 .changed()
             {
                 self.revision += 1;
+                self.save_config();
                 self.after_add();
             }
-            ui.add(egui::Label::new(muted(tr(l, "online_help"))).wrap());
-            if !self.online {
-                return;
+            if self.config.online {
+                self.groups_ui(ui);
             }
-            ui.add_space(4.0);
-            ui.add_enabled_ui(!self.files.is_empty(), |ui| {
-                if ui::button(ui, tr(l, "search_again"), Kind::Soft).clicked() {
-                    self.start_search();
-                }
-            });
-            // Un errore che vale per tutti (la chiave) si scrive una volta sola, non sotto ogni titolo.
-            let setup = self.groups.iter().find_map(|g| match &g.state {
-                GroupState::Failed(e) if is_setup_error(e) => Some(e.localized(l)),
-                _ => None,
-            });
-            if let Some(e) = &setup {
-                ui.label(RichText::new(e).size(13.0).color(ui::DANGER));
-            }
-            let mut pick: Option<(usize, usize)> = None;
-            for (gi, g) in self.groups.iter().enumerate() {
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    if g.state == GroupState::Loading {
-                        ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
-                    }
-                    ui.add(egui::Label::new(RichText::new(&g.spec.query).strong()).truncate());
+            ui.add_space(8.0);
+            ui.separator();
+            // La maschera serve solo ai nomi che il riconoscimento automatico non capisce:
+            // chiusa finché è vuota, e il titolo dice quale maschera è attiva.
+            let mask = self.config.mask.trim();
+            let header = if mask.is_empty() {
+                tr(l, "mask_section").to_string()
+            } else {
+                format!("{}: {mask}", tr(l, "mask"))
+            };
+            egui::CollapsingHeader::new(RichText::new(header).size(13.5))
+                .id_salt("mask_section")
+                .default_open(!mask.is_empty())
+                .open(self.mask_error.is_some().then_some(true))
+                .show(ui, |ui| {
+                    let label = ui.label(muted(tr(l, "mask")));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.config.mask)
+                            .font(egui::TextStyle::Monospace)
+                            .hint_text(tr(l, "mask_hint"))
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id);
+                    ui.add(egui::Label::new(muted(tr(l, "mask_help"))).wrap());
                 });
-                if let GroupState::Failed(e) = &g.state
-                    && !is_setup_error(e)
-                {
-                    ui.label(RichText::new(e.localized(l)).size(13.0).color(ui::DANGER));
-                }
-                if !g.candidates.is_empty() {
-                    let mut sel = g.selected;
-                    egui::ComboBox::from_id_salt(("cand", gi))
-                        .width(ui.available_width())
-                        .selected_text(g.candidates[g.selected].label())
-                        .show_ui(ui, |ui| {
-                            for (i, c) in g.candidates.iter().enumerate() {
-                                ui.selectable_value(&mut sel, i, c.label());
-                            }
-                        });
-                    if sel != g.selected {
-                        pick = Some((gi, sel));
-                    }
-                }
-            }
-            if let Some((gi, sel)) = pick {
-                self.select_candidate(gi, sel);
+            if let Some(e) = &self.mask_error {
+                ui.label(RichText::new(e).size(13.0).color(ui::DANGER));
             }
         });
     }
 
+    /// Un gruppo per titolo. Con dei risultati basta la tendina, perché il titolo trovato è già
+    /// scritto lì; senza, si vede il titolo cercato. La matita cerca con un titolo diverso.
+    fn groups_ui(&mut self, ui: &mut egui::Ui) {
+        let l = self.lang();
+        // Un errore che vale per tutti (la chiave) si scrive una volta sola, non sotto ogni titolo.
+        let setup = self.groups.iter().find_map(|g| match &g.state {
+            GroupState::Failed(e) if is_setup_error(e) => Some(e.localized(l)),
+            _ => None,
+        });
+        if let Some(e) = &setup {
+            ui.label(RichText::new(e).size(13.0).color(ui::DANGER));
+        }
+        let mut pick: Option<(usize, usize)> = None;
+        let mut search: Option<(String, String)> = None;
+        let mut edit: Option<(String, String)> = None;
+        let mut cancel = false;
+        let focus = std::mem::take(&mut self.focus_query);
+        for (gi, g) in self.groups.iter().enumerate() {
+            ui.add_space(6.0);
+            let editing = self
+                .query_edit
+                .as_mut()
+                .filter(|(k, _)| *k == g.spec.key)
+                .map(|(_, t)| t);
+            let pencil = |ui: &mut egui::Ui, edit: &mut Option<(String, String)>| {
+                if ui::icon_button(ui, ui::Icon::Pencil, false, 24.0, tr(l, "query_edit")).clicked()
+                {
+                    *edit = Some((g.spec.key.clone(), g.spec.query.clone()));
+                }
+            };
+            if let Some(text) = editing {
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui::close(ui, tr(l, "cancel")).clicked() {
+                            cancel = true;
+                        }
+                        let go = ui::button(ui, tr(l, "search"), Kind::Primary).clicked();
+                        let r = ui.add(
+                            egui::TextEdit::singleline(text)
+                                .hint_text(tr(l, "query_hint"))
+                                .desired_width(ui.available_width()),
+                        );
+                        if focus {
+                            r.request_focus();
+                        }
+                        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if go || enter {
+                            search = Some((g.spec.key.clone(), text.clone()));
+                        }
+                    });
+                });
+                ui.add_space(4.0);
+            } else if g.candidates.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        pencil(ui, &mut edit);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            if g.state == GroupState::Loading {
+                                ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
+                            }
+                            ui.add(
+                                egui::Label::new(RichText::new(&g.spec.query).strong()).truncate(),
+                            );
+                        });
+                    });
+                });
+            }
+            if let GroupState::Failed(e) = &g.state
+                && !is_setup_error(e)
+            {
+                let mut text = e.localized(l);
+                if *e == Error::NoResults {
+                    text = format!("{text}: {}", tr(l, "fix_query"));
+                }
+                ui.add(egui::Label::new(RichText::new(text).size(13.0).color(ui::DANGER)).wrap());
+            }
+            if !g.candidates.is_empty() {
+                let mut sel = g.selected;
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        pencil(ui, &mut edit);
+                        if g.state == GroupState::Loading {
+                            ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
+                        }
+                        egui::ComboBox::from_id_salt(("cand", gi))
+                            .width(ui.available_width())
+                            .truncate()
+                            .selected_text(g.candidates[g.selected].label())
+                            .show_ui(ui, |ui| {
+                                for (i, c) in g.candidates.iter().enumerate() {
+                                    ui.selectable_value(&mut sel, i, c.label());
+                                }
+                            });
+                    });
+                });
+                if sel != g.selected {
+                    pick = Some((gi, sel));
+                }
+            }
+        }
+        if let Some((gi, sel)) = pick {
+            self.select_candidate(gi, sel);
+        }
+        if cancel {
+            self.query_edit = None;
+        }
+        if let Some(e) = edit {
+            self.query_edit = Some(e);
+            self.focus_query = true;
+        }
+        if let Some((key, text)) = search {
+            self.search_group(&key, &text);
+        }
+    }
+
+    /// Formato dei nomi: il preset in vista, i modelli da aprire solo per cambiarli.
     fn format_card(&mut self, ui: &mut egui::Ui) {
         let l = self.lang();
         let presets = self.presets();
@@ -975,7 +1252,7 @@ impl App {
             ui::heading(ui, tr(l, "card_format"));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label(muted(tr(l, "preset")));
+                let label = ui.label(muted(tr(l, "preset")));
                 let mut pick = current;
                 egui::ComboBox::from_id_salt("preset")
                     .width(150.0)
@@ -988,7 +1265,9 @@ impl App {
                         for (i, p) in presets.iter().enumerate() {
                             ui.selectable_value(&mut pick, Some(i), p.name.as_str());
                         }
-                    });
+                    })
+                    .response
+                    .labelled_by(label.id);
                 if pick != current
                     && let Some(i) = pick
                 {
@@ -1026,7 +1305,7 @@ impl App {
                             save = Some(name.trim().to_string());
                         }
                     });
-                    if ui::close(ui).clicked() {
+                    if ui::close(ui, tr(l, "cancel")).clicked() {
                         cancel = true;
                     }
                 });
@@ -1043,21 +1322,55 @@ impl App {
             if cancel {
                 self.save_as = None;
             }
-            ui.add_space(4.0);
-            ui.label(muted(tr(l, "fmt_episode")));
-            ui.add(
-                egui::TextEdit::multiline(&mut self.config.fmt_episode)
-                    .font(egui::TextStyle::Monospace)
-                    .desired_rows(2)
-                    .desired_width(f32::INFINITY),
-            );
-            ui.label(muted(tr(l, "fmt_movie")));
-            ui.add(
-                egui::TextEdit::multiline(&mut self.config.fmt_movie)
-                    .font(egui::TextStyle::Monospace)
-                    .desired_rows(2)
-                    .desired_width(f32::INFINITY),
-            );
+            ui.add_space(2.0);
+            egui::CollapsingHeader::new(RichText::new(tr(l, "fmt_custom")).size(13.5))
+                .id_salt("formats")
+                .default_open(current.is_none())
+                .open(self.format_error.is_some().then_some(true))
+                .show(ui, |ui| {
+                    for (key, text) in [
+                        ("fmt_episode", &mut self.config.fmt_episode),
+                        ("fmt_movie", &mut self.config.fmt_movie),
+                    ] {
+                        let label = ui.label(muted(tr(l, key)));
+                        ui.add(
+                            egui::TextEdit::multiline(text)
+                                .font(egui::TextStyle::Monospace)
+                                .desired_rows(2)
+                                .desired_width(f32::INFINITY),
+                        )
+                        .labelled_by(label.id);
+                    }
+                    ui.add_space(4.0);
+                    egui::CollapsingHeader::new(muted(tr(l, "placeholders")))
+                        .id_salt("placeholders")
+                        .show(ui, |ui| {
+                            egui::Grid::new("ph")
+                                .num_columns(2)
+                                .spacing([12.0, 4.0])
+                                .show(ui, |ui| {
+                                    for (code, key) in [
+                                        ("{n}", "ph_n"),
+                                        ("{y}", "ph_y"),
+                                        ("{s} {e}", "ph_se"),
+                                        ("{s00} {e00}", "ph_se00"),
+                                        ("{s00e00}", "ph_s00e00"),
+                                        ("{sxe}", "ph_sxe"),
+                                        ("{t}", "ph_t"),
+                                        ("/", "ph_slash"),
+                                        ("|upper |lower |title", "ph_case"),
+                                        ("|default:testo", "ph_default"),
+                                        ("|prefix:… |suffix:…", "ph_affix"),
+                                    ] {
+                                        ui.label(
+                                            RichText::new(code).monospace().color(ui::ACCENT_TEXT),
+                                        );
+                                        ui.label(muted(tr(l, key)));
+                                        ui.end_row();
+                                    }
+                                });
+                        });
+                });
             if let Some(e) = &self.format_error {
                 ui.label(
                     RichText::new(format!("{}: {e}", tr(l, "errors")))
@@ -1065,34 +1378,88 @@ impl App {
                         .color(ui::DANGER),
                 );
             }
-            ui.add_space(4.0);
-            egui::CollapsingHeader::new(muted(tr(l, "placeholders")))
-                .id_salt("placeholders")
-                .show(ui, |ui| {
-                    egui::Grid::new("ph")
-                        .num_columns(2)
-                        .spacing([12.0, 4.0])
-                        .show(ui, |ui| {
-                            for (code, key) in [
-                                ("{n}", "ph_n"),
-                                ("{y}", "ph_y"),
-                                ("{s} {e}", "ph_se"),
-                                ("{s00} {e00}", "ph_se00"),
-                                ("{s00e00}", "ph_s00e00"),
-                                ("{sxe}", "ph_sxe"),
-                                ("{t}", "ph_t"),
-                                ("/", "ph_slash"),
-                                ("|upper |lower |title", "ph_case"),
-                                ("|default:testo", "ph_default"),
-                                ("|prefix:… |suffix:…", "ph_affix"),
-                            ] {
-                                ui.label(RichText::new(code).monospace().color(ui::ACCENT_TEXT));
-                                ui.label(muted(tr(l, key)));
-                                ui.end_row();
-                            }
-                        });
-                });
         });
+    }
+
+    /// Dove vanno i file e come: un solo menu per la cartella, Sposta o Copia, i file collegati.
+    fn dest_card(&mut self, ui: &mut egui::Ui) {
+        let l = self.lang();
+        let mut picked: Option<String> = None;
+        let mut choose = false;
+        let mut changed = false;
+        ui::card(ui, Stroke::new(1.0, ui::LINE), |ui| {
+            ui::heading(ui, tr(l, "dest"));
+            ui.add_space(4.0);
+            let next = self.config.dest.trim().is_empty();
+            let width = ui.available_width();
+            let fit = ((width - 40.0) / 7.2).max(16.0) as usize;
+            let current = if next {
+                tr(l, "dest_next").to_string()
+            } else {
+                elide_middle(&self.config.dest, fit)
+            };
+            egui::ComboBox::from_id_salt("dest")
+                .width(width)
+                .selected_text(current)
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(next, tr(l, "dest_next")).clicked() {
+                        picked = Some(String::new());
+                    }
+                    if !self.config.recent_dests.is_empty() {
+                        ui.separator();
+                        ui.label(muted(tr(l, "dest_recent")).size(12.0));
+                        for d in &self.config.recent_dests {
+                            let on = !next && *d == self.config.dest;
+                            if ui
+                                .selectable_label(on, elide_middle(d, 56))
+                                .on_hover_text(d)
+                                .clicked()
+                            {
+                                picked = Some(d.clone());
+                            }
+                        }
+                    }
+                    ui.separator();
+                    if ui.selectable_label(false, tr(l, "dest_choose")).clicked() {
+                        choose = true;
+                    }
+                });
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                for (a, key) in [(Action::Move, "act_move"), (Action::Copy, "act_copy")] {
+                    let on = self.config.action == a;
+                    if ui::segment(ui, tr(l, key), on).clicked() && !on {
+                        self.config.action = a;
+                        changed = true;
+                    }
+                }
+                ui.add_space(6.0);
+                if ui
+                    .checkbox(&mut self.config.with_sidecars, tr(l, "sidecars"))
+                    .on_hover_text(tr(l, "tip_sidecars"))
+                    .changed()
+                {
+                    changed = true;
+                }
+            });
+        });
+        if choose && let Some(p) = rfd::FileDialog::new().pick_folder() {
+            picked = Some(p.display().to_string());
+        }
+        match picked {
+            Some(d) if d.is_empty() => {
+                self.config.dest.clear();
+                changed = true;
+            }
+            Some(d) => {
+                self.config.choose_dest(d);
+                changed = true;
+            }
+            None => {}
+        }
+        if changed {
+            self.save_config();
+        }
     }
 
     /// Testo, colore, suggerimento completo e, per gli stati da rivedere, il rimedio in breve.
@@ -1134,7 +1501,7 @@ impl App {
         let mask = self.compile_mask().ok().flatten();
         let info = Self::resolve_info(
             mask.as_ref(),
-            self.online,
+            self.config.online,
             &self.groups,
             &self.overrides,
             &path,
@@ -1218,8 +1585,9 @@ impl App {
                             ("f_e", &mut ed.fields.e, 90.0),
                             ("f_t", &mut ed.fields.t, 340.0),
                         ] {
-                            ui.label(muted(tr(l, key)));
-                            ui.add(egui::TextEdit::singleline(field).desired_width(width));
+                            let label = ui.label(muted(tr(l, key)));
+                            ui.add(egui::TextEdit::singleline(field).desired_width(width))
+                                .labelled_by(label.id);
                             ui.end_row();
                         }
                     });
@@ -1252,6 +1620,12 @@ impl App {
                     });
                 }
                 ui.add_space(14.0);
+                // Invio applica, come il pulsante principale; Esc annulla.
+                if ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && let Ok(info) = &parsed
+                {
+                    choice = Some(Choice::Apply(info.clone()));
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_enabled_ui(parsed.is_ok(), |ui| {
                         if ui::button(ui, tr(l, "apply_edit"), Kind::Primary).clicked()
@@ -1288,6 +1662,8 @@ impl App {
     }
 
     /// L'anteprima riempie lo spazio che resta; le righe fuori vista non si disegnano.
+    /// In prima riga il nome nuovo del file, sotto la cartella d'arrivo, il nome vecchio e,
+    /// se serve, come rimediare.
     fn preview_card(&mut self, ui: &mut egui::Ui) {
         const ROW: f32 = 50.0;
         let l = self.lang();
@@ -1298,8 +1674,15 @@ impl App {
             .filter(|i| i.status == Status::Unchanged)
             .count();
         let review = self.plan.len() - ready - same;
+        if review == 0 {
+            self.only_review = false;
+        }
+        let rows: Vec<usize> = (0..self.plan.len())
+            .filter(|&i| !self.only_review || needs_review(&self.plan[i].status))
+            .collect();
         let mut remove: Option<PathBuf> = None;
         let mut edit: Option<PathBuf> = None;
+        let mut toggle_filter = false;
         egui::Frame::new()
             .fill(ui::CARD)
             .stroke(Stroke::new(1.0, ui::LINE))
@@ -1313,7 +1696,18 @@ impl App {
                     ui.add_space(6.0);
                     ui::chip(ui, &format!("{ready} {}", tr(l, "sum_ready")), ui::SUCCESS);
                     if review > 0 {
-                        ui::chip(ui, &format!("{review} {}", tr(l, "sum_review")), ui::WARN);
+                        let tip = if self.only_review {
+                            "show_all"
+                        } else {
+                            "show_review"
+                        };
+                        let text = format!("{review} {}", tr(l, "sum_review"));
+                        if ui::chip_toggle(ui, &text, ui::WARN, self.only_review)
+                            .on_hover_text(tr(l, tip))
+                            .clicked()
+                        {
+                            toggle_filter = true;
+                        }
                     }
                     if same > 0 {
                         ui::chip(ui, &format!("{same} {}", tr(l, "sum_same")), ui::MUTED);
@@ -1324,12 +1718,12 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
-                    .show_rows(ui, ROW, self.plan.len(), |ui, range| {
-                        for i in range {
-                            let item = &self.plan[i];
+                    .show_rows(ui, ROW, rows.len(), |ui, range| {
+                        for k in range {
+                            let item = &self.plan[rows[k]];
                             let (rect, resp) = ui
                                 .allocate_exact_size(egui::vec2(width, ROW), egui::Sense::hover());
-                            if i > 0 {
+                            if k > 0 {
                                 ui.painter().hline(
                                     rect.x_range(),
                                     rect.top(),
@@ -1348,51 +1742,68 @@ impl App {
                                     .max_rect(rect.shrink2(egui::vec2(8.0, 4.0)))
                                     .layout(egui::Layout::right_to_left(egui::Align::Center)),
                             );
-                            if ui::close(&mut row).on_hover_text(tr(l, "remove")).clicked() {
+                            if ui::close(&mut row, tr(l, "remove")).clicked() {
                                 remove = Some(item.source.clone());
                             }
                             let manual = self.overrides.contains_key(&item.source);
-                            if ui::icon_button(&mut row, ui::Icon::Pencil, manual, 26.0)
-                                .on_hover_text(tr(l, "edit"))
-                                .clicked()
+                            if ui::icon_button(
+                                &mut row,
+                                ui::Icon::Pencil,
+                                manual,
+                                26.0,
+                                tr(l, "edit"),
+                            )
+                            .clicked()
                             {
                                 edit = Some(item.source.clone());
                             }
+                            // Il chip compare solo dove c'è qualcosa da sapere: le righe pronte restano pulite.
                             let (text, color, tip, fix) = self.status_look(&item.status);
-                            ui::chip(&mut row, &text, color).on_hover_text(tr(l, tip));
+                            if item.status != Status::Ok {
+                                ui::chip(&mut row, &text, color).on_hover_text(tr(l, tip));
+                            }
                             row.add_space(8.0);
                             row.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                let old = item
-                                    .source
-                                    .file_name()
-                                    .map(|n| n.to_string_lossy().into_owned())
-                                    .unwrap_or_default();
-                                // Senza nome nuovo la prima riga mostra quello attuale, così si sa di che file si parla.
-                                let (first, old_shown) = match &item.target {
+                                let old = file_name(&item.source);
+                                let (name, folder) = match &item.target {
                                     Some(t) => {
-                                        let base = item.source.parent();
-                                        let shown =
-                                            base.and_then(|b| t.strip_prefix(b).ok()).unwrap_or(t);
-                                        (shown.display().to_string(), true)
+                                        let shown = item
+                                            .source
+                                            .parent()
+                                            .and_then(|b| t.strip_prefix(b).ok())
+                                            .unwrap_or(t);
+                                        let folder = shown
+                                            .parent()
+                                            .map(|p| p.display().to_string())
+                                            .filter(|p| !p.is_empty());
+                                        (file_name(shown), folder)
                                     }
-                                    None => (old.clone(), false),
+                                    None => (old.clone(), None),
                                 };
                                 ui.add(
                                     egui::Label::new(
-                                        RichText::new(first).size(14.0).color(ui::TEXT),
+                                        RichText::new(name).size(14.0).color(ui::TEXT),
                                     )
                                     .truncate(),
                                 );
-                                // La seconda riga dice da dove viene e, se serve, come rimediare: senza dover passare col mouse.
                                 let mut job = egui::text::LayoutJob::default();
                                 let small = |c: egui::Color32| egui::TextFormat {
                                     font_id: egui::FontId::proportional(12.5),
                                     color: c,
                                     ..Default::default()
                                 };
+                                // La cartella si accorcia al centro: inizio e fine dicono dove si va.
+                                let fit = (ui.available_width() / 6.4) as usize;
                                 let mut parts: Vec<(String, egui::Color32)> = Vec::new();
-                                if old_shown {
+                                if let Some(f) = folder {
+                                    let f = format!("{f}{}", std::path::MAIN_SEPARATOR);
+                                    parts.push((
+                                        elide_middle(&f, (fit * 11 / 20).max(14)),
+                                        ui::MUTED,
+                                    ));
+                                }
+                                if item.target.is_some() {
                                     parts.push((format!("{} {old}", tr(l, "from")), ui::MUTED));
                                 }
                                 if let Some(fix) = fix {
@@ -1412,6 +1823,9 @@ impl App {
                         }
                     });
             });
+        if toggle_filter {
+            self.only_review = !self.only_review;
+        }
         if let Some(p) = edit {
             self.open_editor(p);
         }
@@ -1437,11 +1851,7 @@ impl App {
                         egui::ScrollArea::vertical()
                             .id_salt("left")
                             .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                self.reading_card(ui);
-                                ui.add_space(12.0);
-                                self.format_card(ui);
-                            });
+                            .show(ui, |ui| self.side_cards(ui));
                     },
                 );
                 let w = ui.available_width();
@@ -1458,9 +1868,7 @@ impl App {
                 .id_salt("narrow")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    self.reading_card(ui);
-                    ui.add_space(12.0);
-                    self.format_card(ui);
+                    self.side_cards(ui);
                     ui.add_space(12.0);
                     ui.allocate_ui_with_layout(
                         egui::vec2(ui.available_width(), 420.0),
@@ -1469,6 +1877,15 @@ impl App {
                     );
                 });
         }
+    }
+
+    /// Le tre card nell'ordine del lavoro: cosa sono i file, come chiamarli, dove metterli.
+    fn side_cards(&mut self, ui: &mut egui::Ui) {
+        self.recognition_card(ui);
+        ui.add_space(12.0);
+        self.format_card(ui);
+        ui.add_space(12.0);
+        self.dest_card(ui);
     }
 
     fn subs_page(&mut self, ui: &mut egui::Ui) {
@@ -1619,6 +2036,31 @@ impl App {
             });
     }
 
+    /// "Annulla: 7 file rinominati · 5 min fa", dall'ultimo lotto del registro.
+    fn undo_label(&self) -> Option<String> {
+        let l = self.lang();
+        let b = self.history.batches.last()?;
+        let videos = b.entries.iter().filter(|e| is_video(&e.from)).count();
+        let n = if videos > 0 { videos } else { b.entries.len() };
+        let verb = match b.entries.first().map(|e| e.action) {
+            Some(Action::Copy) => "undo_copied",
+            _ => "undo_renamed",
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let secs = now.saturating_sub(b.id) / 1_000_000_000;
+        Some(format!(
+            "{}: {n} {} {} · {}",
+            tr(l, "undo"),
+            files_word(l, n),
+            tr(l, verb),
+            ago(l, secs)
+        ))
+    }
+
+    /// Barra in basso: a sinistra l'annulla, che dice cosa annulla; a destra l'azione principale.
     fn rename_bar(&mut self, ui: &mut egui::Ui) {
         let l = self.lang();
         let downloading = self
@@ -1627,77 +2069,51 @@ impl App {
             .any(|r| r.state == SubState::Downloading);
         let idle = self.busy.is_none() && !downloading;
         let ready = self.plan.iter().filter(|i| i.status == Status::Ok).count();
-        let next = self.config.dest.trim().is_empty();
+        let undo = self.undo_label();
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.label(muted(tr(l, "dest")));
+            ui.add_enabled_ui(idle && undo.is_some(), |ui| {
+                let text = undo.unwrap_or_else(|| tr(l, "undo").to_string());
+                if ui::pill(ui, &text, Kind::Soft, 14.0)
+                    .on_hover_text(tr(l, "tip_undo"))
+                    .clicked()
+                {
+                    self.start_undo();
+                }
+            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // L'azione della finestra sta in basso a destra, dove l'occhio arriva per ultimo.
-                let verb = if self.action == Action::Move {
+                let verb = if self.config.action == Action::Move {
                     "do_rename"
                 } else {
                     "do_copy"
                 };
                 let label = if ready > 0 {
-                    format!("{} {ready} {}", tr(l, verb), tr(l, "files_count"))
+                    format!("{} {ready} {}", tr(l, verb), files_word(l, ready))
                 } else {
                     tr(l, verb).to_string()
                 };
+                // Dove finiscono i file, sotto gli occhi nel momento in cui si preme.
+                let dest = self.config.dest.trim().to_string();
+                let summary = if dest.is_empty() {
+                    tr(l, "dest_next").to_string()
+                } else {
+                    elide_middle(&dest, 40)
+                };
                 ui.add_enabled_ui(idle && ready > 0, |ui| {
-                    if ui::pill(ui, &label, Kind::Primary, 16.0).clicked() {
+                    if ui::pill(ui, &label, Kind::Primary, 16.0)
+                        .on_hover_text(tr(l, "tip_rename"))
+                        .clicked()
+                    {
                         self.start_apply();
                     }
                 });
-                ui.add_enabled_ui(idle && !self.history.batches.is_empty(), |ui| {
-                    if ui::pill(ui, tr(l, "undo"), Kind::Soft, 15.0)
-                        .on_hover_text(tr(l, "tip_undo"))
-                        .clicked()
-                    {
-                        self.start_undo();
-                    }
-                });
-                ui.add_space(10.0);
-                ui.checkbox(&mut self.with_sidecars, tr(l, "sidecars"))
-                    .on_hover_text(tr(l, "tip_sidecars"));
-                egui::ComboBox::from_id_salt("action")
-                    .width(90.0)
-                    .selected_text(tr(
-                        l,
-                        if self.action == Action::Move {
-                            "act_move"
-                        } else {
-                            "act_copy"
-                        },
-                    ))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.action, Action::Move, tr(l, "act_move"));
-                        ui.selectable_value(&mut self.action, Action::Copy, tr(l, "act_copy"));
+                ui.add_space(4.0);
+                ui.label(muted(format!("→ {summary}")))
+                    .on_hover_text(if dest.is_empty() {
+                        tr(l, "dest_next")
+                    } else {
+                        &dest
                     });
-                ui.add_space(10.0);
-                let mut beside = next;
-                if ui.checkbox(&mut beside, tr(l, "dest_next")).changed() {
-                    if beside {
-                        self.config.dest.clear();
-                    } else if let Some(p) = rfd::FileDialog::new().pick_folder() {
-                        self.config.dest = p.display().to_string();
-                    }
-                }
-                if ui::icon_button(ui, ui::Icon::Folder, false, 34.0)
-                    .on_hover_text(tr(l, "dest_pick"))
-                    .clicked()
-                    && let Some(p) = rfd::FileDialog::new().pick_folder()
-                {
-                    self.config.dest = p.display().to_string();
-                }
-                if !next {
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(&self.config.dest).size(13.0).color(ui::TEXT),
-                            )
-                            .truncate(),
-                        );
-                    });
-                }
             });
         });
     }
@@ -1714,8 +2130,9 @@ impl App {
             .iter()
             .filter(|r| r.include && r.state == SubState::Found)
             .count();
+        let before = self.sub_lang;
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.label(muted(tr(l, "sub_lang")));
+            let label = ui.label(muted(tr(l, "sub_lang")));
             egui::ComboBox::from_id_salt("sublang")
                 .width(200.0)
                 .selected_text(match self.sub_lang {
@@ -1726,7 +2143,9 @@ impl App {
                     for (i, (_, name)) in LANGS.iter().enumerate() {
                         ui.selectable_value(&mut self.sub_lang, Some(i), *name);
                     }
-                });
+                })
+                .response
+                .labelled_by(label.id);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if to_get > 0 {
                     format!("{} {to_get} {}", tr(l, "sub_download"), tr(l, "subs_word"))
@@ -1734,7 +2153,10 @@ impl App {
                     tr(l, "sub_download").to_string()
                 };
                 ui.add_enabled_ui(idle && !working && to_get > 0, |ui| {
-                    if ui::pill(ui, &label, Kind::Primary, 16.0).clicked() {
+                    if ui::pill(ui, &label, Kind::Primary, 16.0)
+                        .on_hover_text(tr(l, "tip_sub_download"))
+                        .clicked()
+                    {
                         self.sub_download();
                     }
                 });
@@ -1747,6 +2169,13 @@ impl App {
                 });
             });
         });
+        // L'ultima lingua scelta resta proposta la volta dopo; si sceglie comunque ogni volta.
+        if self.sub_lang != before
+            && let Some(i) = self.sub_lang
+        {
+            self.config.sub_lang = LANGS[i].0.to_string();
+            self.save_config();
+        }
     }
 
     /// Lavoro in corso, oppure l'esito dell'ultima operazione.
@@ -1787,12 +2216,16 @@ impl App {
         let Some(n) = &self.notice else { return false };
         let mut dismiss = false;
         let mut clear = false;
+        let mut subs = false;
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                dismiss = ui::close(ui).on_hover_text(tr(l, "dismiss")).clicked();
-                // Finito un lavoro, il passo dopo è di solito ricominciare con altri file.
+                dismiss = ui::close(ui, tr(l, "dismiss")).clicked();
+                // Finito un lavoro, i passi dopo sono di solito ricominciare o cercare i sottotitoli.
                 if !n.bad && !self.files.is_empty() {
                     clear = ui::button(ui, tr(l, "clear"), Kind::Soft).clicked();
+                    if n.after_rename && self.view == View::Rename {
+                        subs = ui::button(ui, tr(l, "sub_search"), Kind::Soft).clicked();
+                    }
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let (word, color) = if n.bad {
@@ -1811,6 +2244,13 @@ impl App {
         if clear {
             self.clear_all();
         }
+        if subs {
+            self.view = View::Subs;
+            // Con lingua e chiave già pronte la ricerca parte subito, con i nomi nuovi.
+            if self.sub_lang.is_some() && !self.config.os_api_key.trim().is_empty() {
+                self.sub_search();
+            }
+        }
         true
     }
 
@@ -1824,9 +2264,12 @@ impl App {
     }
 
     /// Le opzioni galleggiano sopra la finestra, sotto il loro pulsante, così il resto non si sposta.
+    /// Ogni modifica si salva subito; il pannello si chiude con ✕, Esc, Ctrl+, o un clic fuori.
     fn options_area(&mut self, ctx: &egui::Context) {
         let l = self.lang();
-        egui::Area::new(egui::Id::NULL.with("options"))
+        let before = self.config.clone();
+        let mut close = false;
+        let area = egui::Area::new(egui::Id::NULL.with("options"))
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::RIGHT_TOP, [-16.0, ui::TITLE_HEIGHT + 62.0])
             .show(ctx, |ui| {
@@ -1843,14 +2286,24 @@ impl App {
                     })
                     .show(ui, |ui| {
                         ui.set_width(520.0);
-                        ui::heading(ui, tr(l, "options"));
+                        ui.horizontal(|ui| {
+                            ui::heading(ui, tr(l, "options"));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui::close(ui, tr(l, "close")).clicked() {
+                                        close = true;
+                                    }
+                                },
+                            );
+                        });
                         ui.add_space(6.0);
                         egui::Grid::new("opts")
                             .num_columns(2)
                             .min_col_width(150.0)
                             .spacing([18.0, 10.0])
                             .show(ui, |ui| {
-                                ui.label(muted(tr(l, "ui_lang")));
+                                let label = ui.label(muted(tr(l, "ui_lang")));
                                 egui::ComboBox::from_id_salt("uilang")
                                     .width(220.0)
                                     .selected_text(self.config.ui_lang.name())
@@ -1862,9 +2315,11 @@ impl App {
                                                 lang.name(),
                                             );
                                         }
-                                    });
+                                    })
+                                    .response
+                                    .labelled_by(label.id);
                                 ui.end_row();
-                                ui.label(muted(tr(l, "provider")));
+                                let label = ui.label(muted(tr(l, "provider")));
                                 egui::ComboBox::from_id_salt("provider")
                                     .width(220.0)
                                     .selected_text(self.config.provider.name())
@@ -1876,14 +2331,16 @@ impl App {
                                                 p.name(),
                                             );
                                         }
-                                    });
+                                    })
+                                    .response
+                                    .labelled_by(label.id);
                                 ui.end_row();
                                 if metadata::series_provider(&self.config) != self.config.provider {
                                     ui.label("");
                                     ui.label(muted(tr(l, "provider_fallback")).size(12.0));
                                     ui.end_row();
                                 }
-                                ui.label(muted(tr(l, "meta_lang")));
+                                let label = ui.label(muted(tr(l, "meta_lang")));
                                 egui::ComboBox::from_id_salt("metalang")
                                     .width(220.0)
                                     .selected_text(match self.config.meta_lang.as_str() {
@@ -1901,15 +2358,18 @@ impl App {
                                             "en".to_string(),
                                             "English",
                                         );
-                                    });
+                                    })
+                                    .response
+                                    .labelled_by(label.id);
                                 ui.end_row();
-                                ui.label(muted(tr(l, "tmdb_key")));
+                                let label = ui.label(muted(tr(l, "tmdb_key")));
                                 ui.vertical(|ui| {
                                     ui.add(
                                         egui::TextEdit::singleline(&mut self.config.tmdb_key)
                                             .password(true)
                                             .desired_width(300.0),
-                                    );
+                                    )
+                                    .labelled_by(label.id);
                                     ui.label(muted(tr(l, "tmdb_help")).size(12.0));
                                 });
                                 ui.end_row();
@@ -1925,32 +2385,33 @@ impl App {
                             .min_col_width(150.0)
                             .spacing([18.0, 10.0])
                             .show(ui, |ui| {
-                                ui.label(muted(tr(l, "os_key")));
-                                ui.add(
-                                    egui::TextEdit::singleline(&mut self.config.os_api_key)
-                                        .password(true)
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
-                                ui.label(muted(tr(l, "os_user")));
-                                ui.add(
-                                    egui::TextEdit::singleline(&mut self.config.os_username)
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
-                                ui.label(muted(tr(l, "os_pass")));
-                                ui.add(
-                                    egui::TextEdit::singleline(&mut self.config.os_password)
-                                        .password(true)
-                                        .desired_width(300.0),
-                                );
-                                ui.end_row();
+                                for (key, field, secret) in [
+                                    ("os_key", &mut self.config.os_api_key, true),
+                                    ("os_user", &mut self.config.os_username, false),
+                                    ("os_pass", &mut self.config.os_password, true),
+                                ] {
+                                    let label = ui.label(muted(tr(l, key)));
+                                    ui.add(
+                                        egui::TextEdit::singleline(field)
+                                            .password(secret)
+                                            .desired_width(300.0),
+                                    )
+                                    .labelled_by(label.id);
+                                    ui.end_row();
+                                }
                             });
                         ui.add_space(10.0);
                         ui.separator();
                         ui.add_space(4.0);
                         // Le attribuzioni che TMDB e TVmaze chiedono di mostrare nel programma.
-                        ui.label(RichText::new(format!("{} · RenameBot {}", tr(l, "about"), env!("CARGO_PKG_VERSION"))).strong());
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · RenameBot {}",
+                                tr(l, "about"),
+                                env!("CARGO_PKG_VERSION")
+                            ))
+                            .strong(),
+                        );
                         ui.add(egui::Label::new(muted(tr(l, "about_text")).size(12.0)).wrap());
                         ui.add(
                             egui::Label::new(
@@ -1959,18 +2420,62 @@ impl App {
                             .wrap(),
                         );
                         ui.add(egui::Label::new(muted(tr(l, "about_tvmaze")).size(12.0)).wrap());
-                        ui.add_space(14.0);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui::button(ui, tr(l, "save"), Kind::Primary).clicked() {
-                                self.save_config();
-                                self.show_options = false;
-                            }
-                            if ui::button(ui, tr(l, "close"), Kind::Soft).clicked() {
-                                self.show_options = false;
-                            }
-                        });
                     });
             });
+        if self.config != before {
+            self.save_config();
+        }
+        // Un clic fuori chiude, come per un pannello che compare sopra la finestra; non quando
+        // il clic sceglie una voce da una tendina aperta, che sta su un altro livello.
+        if area.response.clicked_elsewhere() && !ctx.any_popup_open() {
+            close = true;
+        }
+        if close {
+            self.close_options();
+        }
+    }
+}
+
+/// Uno stato che chiede di guardare la riga: tutto tranne "pronto" e "invariato".
+fn needs_review(s: &Status) -> bool {
+    !matches!(s, Status::Ok | Status::Unchanged)
+}
+
+fn file_name(p: &Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Accorcia al centro un testo troppo lungo, così restano l'inizio e la fine.
+fn elide_middle(s: &str, max: usize) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() <= max || max < 5 {
+        return s.to_string();
+    }
+    let keep = max - 1;
+    let head = keep / 2;
+    let tail = keep - head;
+    let start: String = chars[..head].iter().collect();
+    let end: String = chars[chars.len() - tail..].iter().collect();
+    format!("{start}…{end}")
+}
+
+/// Da quanto tempo, in parole: "adesso", "5 min fa", "3 ore fa", "2 giorni fa".
+fn ago(l: Lang, secs: u64) -> String {
+    let (m, h, d) = (secs / 60, secs / 3600, secs / 86_400);
+    if m < 1 {
+        tr(l, "ago_now").to_string()
+    } else if h < 1 {
+        format!("{m} {}", tr(l, "ago_min"))
+    } else if h == 1 {
+        tr(l, "ago_hour").to_string()
+    } else if d < 1 {
+        format!("{h} {}", tr(l, "ago_hours"))
+    } else if d == 1 {
+        tr(l, "ago_day").to_string()
+    } else {
+        format!("{d} {}", tr(l, "ago_days"))
     }
 }
 
@@ -2013,9 +2518,12 @@ impl eframe::App for App {
                 ui::title_bar(
                     ui,
                     "RenameBot",
-                    tr(l, "minimize"),
-                    tr(l, "maximize"),
-                    tr(l, "restore"),
+                    &ui::TitleWords {
+                        minimize: tr(l, "minimize"),
+                        maximize: tr(l, "maximize"),
+                        restore: tr(l, "restore"),
+                        close: tr(l, "close"),
+                    },
                 )
             });
 
@@ -2072,11 +2580,57 @@ impl eframe::App for App {
             self.options_area(&ctx);
         }
         self.edit_modal(&ctx);
+        // L'annulla dice da quanto tempo è stata fatta l'operazione: lo si aggiorna ogni tanto.
+        if !self.history.batches.is_empty() {
+            ctx.request_repaint_after(Duration::from_secs(30));
+        }
         ui::border(&ctx);
         ui::resize_edges(&ctx);
     }
 
     fn on_exit(&mut self) {
         self.save_config();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accorcia_al_centro() {
+        assert_eq!(elide_middle("breve", 10), "breve");
+        let s = elide_middle("TV Shows/Twin Peaks (1990)/Season 02/", 20);
+        assert_eq!(s.chars().count(), 20);
+        assert!(
+            s.starts_with("TV Shows/") && s.ends_with("Season 02/"),
+            "{s}"
+        );
+        assert_eq!(
+            elide_middle("àèìòùàèìòù", 7),
+            "àèì…ìòù",
+            "conta i caratteri, non i byte"
+        );
+    }
+
+    #[test]
+    fn da_quanto_tempo() {
+        let it = |s| ago(Lang::It, s);
+        assert_eq!(it(20), "adesso");
+        assert_eq!(it(5 * 60), "5 min fa");
+        assert_eq!(it(90 * 60), "1 ora fa");
+        assert_eq!(it(5 * 3600), "5 ore fa");
+        assert_eq!(it(30 * 3600), "1 giorno fa");
+        assert_eq!(it(3 * 86_400), "3 giorni fa");
+        assert_eq!(ago(Lang::En, 5 * 60), "5 min ago");
+    }
+
+    #[test]
+    fn solo_gli_stati_da_guardare_chiedono_revisione() {
+        assert!(!needs_review(&Status::Ok));
+        assert!(!needs_review(&Status::Unchanged));
+        assert!(needs_review(&Status::Duplicate));
+        assert!(needs_review(&Status::NoMatch));
+        assert!(needs_review(&Status::Missing(vec!["t".into()])));
     }
 }
