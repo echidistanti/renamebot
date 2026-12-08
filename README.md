@@ -49,7 +49,7 @@ Download from the [latest release](https://github.com/echidistanti/renamebot/rel
 
 - **`RenameBot-<version>-setup.exe`**: installer for Windows. It asks whether to install for all users or just for you, adds a Start menu entry and, if you like, a desktop shortcut. Uninstalling leaves your settings and undo history in place.
 - **`RenameBot-<version>-windows-x64.zip`**: portable, a single `renamebot.exe`.
-- **`RenameBot-<version>-x86_64.AppImage`**: one file for Linux. `chmod +x` it and run it; nothing is installed.
+- **`RenameBot-<version>-x86_64.AppImage`**: one file for Linux. `chmod +x` it and run it; nothing is installed. It carries its update information (GitHub releases, `gh-releases-zsync`), so Gear Lever, AppImageUpdate and similar tools tell you when a newer release is out and download only what changed; the `.zsync` file beside it on the release is what they read.
 
 **Requirements:** a 64-bit system and a screen that fits a window of 960 × 620.
 
@@ -199,7 +199,7 @@ cargo build --release             # target/release/renamebot(.exe)
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev` before building. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
 
-**Releases are built by GitHub.** *Actions → Release → Run workflow*, with the version: `release.yml` builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on a Windows runner, the AppImage on Ubuntu 22.04, and attaches all three to a draft release. Publishing the draft creates the tag. `ci.yml` runs Clippy and the tests on Linux and Windows on every push to `main`.
+**Releases are built by GitHub.** *Actions → Release → Run workflow*, with the version: `release.yml` builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on a Windows runner, the AppImage on Ubuntu 22.04 (with its `.zsync` file), and attaches everything to a draft release. Publishing the draft creates the tag. `ci.yml` runs Clippy and the tests on Linux and Windows on every push to `main`.
 
 ## Project layout
 

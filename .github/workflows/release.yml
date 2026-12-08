@@ -1,4 +1,4 @@
-# Crea una release in bozza con installer e zip per Windows e AppImage per Linux.
+# Crea una release in bozza con installer e zip per Windows e AppImage (con il suo .zsync per gli aggiornamenti) per Linux.
 # Si avvia a mano da Actions indicando la versione; il tag nasce quando si pubblica la bozza.
 # Niente avvio sui tag: pubblicare creerebbe il tag e farebbe ripartire il flusso sulla release già pubblica.
 name: Release
@@ -45,19 +45,25 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+      # zsync serve a scrivere il file .zsync che accompagna l'AppImage (vedi sotto).
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev zsync
       - run: cargo build --release
+      # L'AppImage porta con sé le informazioni di aggiornamento ("gh-releases-zsync": le release GitHub di questo
+      # repository e il file .zsync con i checksum dei blocchi), così Gear Lever, AppImageUpdate e simili vedono una
+      # release più nuova e scaricano solo ciò che è cambiato. appimagetool scrive il .zsync nella cartella in cui
+      # gira, quindi gira in dist/; il .zsync va allegato alla release insieme all'AppImage.
       - name: AppImage
         run: |
           v="${TAG#v}"
           mkdir -p AppDir/usr/bin dist
           cp target/release/renamebot AppDir/usr/bin/
-          cp packaging/renamebot.desktop AppDir/
+          sed "s/^Type=Application$/Type=Application\nX-AppImage-Version=$v/" packaging/renamebot.desktop > AppDir/renamebot.desktop
           cp assets/icon-256.png AppDir/renamebot.png
           ln -s usr/bin/renamebot AppDir/AppRun
           curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
-          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "dist/RenameBot-$v-x86_64.AppImage"
+          (cd dist && ARCH=x86_64 ../appimagetool --appimage-extract-and-run -u "gh-releases-zsync|echidistanti|renamebot|latest|RenameBot-*-x86_64.AppImage.zsync" ../AppDir "RenameBot-$v-x86_64.AppImage")
+          test -f "dist/RenameBot-$v-x86_64.AppImage.zsync"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
