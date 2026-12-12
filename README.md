@@ -64,7 +64,7 @@ RenameBot is not code signed. See [Troubleshooting](#troubleshooting) if Windows
 
 The left column follows the work: what the files are, how to name them, where to put them.
 
-1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line.
+1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), paths copied in your file manager and pasted with `Ctrl+V`, drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line.
 2. **Recognition.** Names are recognised automatically and, with *Fill in from online data*, completed with official titles and episode names. Each series or film has a list with the other matches; its pencil searches again with a title you type (`Enter` to search, `Esc` to give up). *Unusual names? Use a mask* opens the [mask](#masks), for names automatic recognition gets wrong. For a single stubborn file, use the pencil on its row.
 3. **Name format:** a preset. *Customise the formats* opens the two formats to write your own; keep it with *Save as…*.
 4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; click *N to review* to list only those, and each of them says how to fix it.
@@ -74,6 +74,7 @@ The left column follows the work: what the files are, how to name them, where to
 | Key | Does |
 | --- | --- |
 | `Ctrl+O` | add files |
+| `Ctrl+V` | add the files and folders on the clipboard (outside text fields) |
 | `Ctrl+Enter` | rename the ready files; in the *Subtitles* tab, download the ticked subtitles |
 | `Ctrl+Z` | undo the last operation (outside text fields, where it undoes the typing) |
 | `Ctrl+,` | open or close *Options* |
@@ -177,7 +178,7 @@ About seventy-five automated tests run on Linux and Windows on every push: name 
 ## Troubleshooting
 
 - **SmartScreen or Defender warns.** RenameBot is new and unsigned. SmartScreen: *More info → Run anyway*. The source is here and `cargo build --release` produces the same program.
-- **Dropping files on the window does nothing (Linux).** On Wayland the window library does not pass dropped files on. Use *Add files* or *Add folder*, which always work.
+- **Dropping files on the window does nothing (Linux).** On Wayland the window library does not pass dropped files on. Use *Add files* or *Add folder*, which always work, or copy the files in your file manager and press `Ctrl+V` in RenameBot.
 - **The AppImage does not start (Linux).** Most often FUSE 2 is missing: install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or run it with `--appimage-extract-and-run`. If a file dialog never opens, your desktop lacks `xdg-desktop-portal`; install the one for it.
 - **"TMDB key missing" next to a film.** Films need a TMDB key; add it in *Options*. Series do not.
 - **"Not recognised".** The mask does not match that name: empty the mask to go back to automatic recognition, or use the pencil.

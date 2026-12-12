@@ -902,6 +902,27 @@ impl App {
         if !(free && idle) {
             return;
         }
+        // Ctrl+V con dei percorsi li aggiunge, come un trascinamento.
+        let pasted: Vec<PathBuf> = ctx.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::Paste(t) => Some(renamebot::fsx::pasted_paths(t)),
+                    _ => None,
+                })
+                .flatten()
+                .collect()
+        });
+        if !pasted.is_empty() {
+            let before = self.files.len();
+            // A differenza di un trascinamento, un testo può nominare file che non esistono.
+            for p in pasted.iter().filter(|p| p.exists()) {
+                self.add_path(p);
+            }
+            if self.files.len() > before {
+                self.after_add();
+            }
+        }
         if undo && !self.history.batches.is_empty() {
             self.start_undo();
         }
