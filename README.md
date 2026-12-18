@@ -52,6 +52,16 @@ Download from the [latest release](https://github.com/echidistanti/renamebot/rel
 - **`RenameBot-<version>-x86_64.AppImage`**: one file for Linux. `chmod +x` it and run it; nothing is installed. It carries its update information (GitHub releases, `gh-releases-zsync`), so Gear Lever, AppImageUpdate and similar tools tell you when a newer release is out and download only what changed; the `.zsync` file beside it on the release is what they read.
 - **`RenameBot-<version>-macos-arm64.zip`**: `RenameBot.app` for Macs with Apple Silicon (M1 and later). Unzip it and move `RenameBot.app` to *Applications*. It has no Apple developer signature, so the first start is refused: open *System Settings → Privacy & Security*, scroll to the line about RenameBot and press *Open Anyway*. That is needed once for each version. There is no update notice on macOS; download the next release by hand.
 
+**macOS without the *Open Anyway* step.** A file downloaded with `curl` in Terminal is not marked as coming from the internet, so macOS opens the app without asking. Put the version you want in `v` (it is in the release title) and run:
+
+```sh
+v=0.2.0
+curl -LO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
+ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
+```
+
+The same three lines with a newer version update it.
+
 **Requirements:** a 64-bit system and a screen that fits a window of 960 × 620.
 
 - *Windows 11.* Windows 10 may work; I have not checked.
