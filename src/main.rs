@@ -9,11 +9,19 @@ fn main() -> eframe::Result {
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1180.0, 760.0])
         .with_min_inner_size([960.0, 620.0])
-        // La barra del titolo la disegna il programma, come in Camallo e Stiva.
-        .with_decorations(false)
         .with_drag_and_drop(true)
         // Su Wayland collega la finestra a renamebot.desktop, e quindi all'icona.
         .with_app_id("renamebot");
+    // La barra del titolo la disegna il programma, come in Camallo e Stiva. Sul Mac la cornice resta quella del
+    // sistema, coi suoi tre pulsanti, e la barra del titolo diventa trasparente: sotto si vede quella scura del programma.
+    viewport = if cfg!(target_os = "macos") {
+        viewport
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false)
+    } else {
+        viewport.with_decorations(false)
+    };
     if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")) {
         viewport = viewport.with_icon(icon);
     }

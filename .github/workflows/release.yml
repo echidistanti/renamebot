@@ -1,4 +1,5 @@
-# Crea una release in bozza con installer e zip per Windows e AppImage (con il suo .zsync per gli aggiornamenti) per Linux.
+# Crea una release in bozza con installer e zip per Windows, AppImage (con il suo .zsync per gli aggiornamenti) per Linux
+# e l'app in uno zip per i Mac con Apple Silicon.
 # Si avvia a mano da Actions indicando la versione; il tag nasce quando si pubblica la bozza.
 # Niente avvio sui tag: pubblicare creerebbe il tag e farebbe ripartire il flusso sulla release già pubblica.
 name: Release
@@ -69,8 +70,21 @@ jobs:
           name: linux
           path: dist/*
 
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - run: packaging/macos/build-app.sh "${TAG#v}" target/release/renamebot dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+
   release:
-    needs: [windows, linux]
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

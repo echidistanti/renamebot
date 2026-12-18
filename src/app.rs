@@ -2605,8 +2605,11 @@ impl eframe::App for App {
         if !self.history.batches.is_empty() {
             ctx.request_repaint_after(Duration::from_secs(30));
         }
-        ui::border(&ctx);
-        ui::resize_edges(&ctx);
+        // Sul Mac bordo e ridimensionamento li fa la cornice del sistema.
+        if !cfg!(target_os = "macos") {
+            ui::border(&ctx);
+            ui::resize_edges(&ctx);
+        }
     }
 
     fn on_exit(&mut self) {

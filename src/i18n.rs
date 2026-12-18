@@ -30,6 +30,20 @@ pub fn files_word(lang: Lang, n: usize) -> &'static str {
     }
 }
 
+/// Il tasto delle scorciatoie com'è scritto sulla tastiera: ⌘ sul Mac, Ctrl altrove.
+#[cfg(target_os = "macos")]
+macro_rules! key {
+    () => {
+        "\u{2318}"
+    };
+}
+#[cfg(not(target_os = "macos"))]
+macro_rules! key {
+    () => {
+        "Ctrl+"
+    };
+}
+
 /// Restituisce il testo per `key` nella lingua scelta. Una chiave sconosciuta torna com'è.
 pub fn tr(lang: Lang, key: &'static str) -> &'static str {
     let (it, en) = match key {
@@ -40,8 +54,8 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "add_files" => ("Aggiungi file", "Add files"),
         "add_folder" => ("Aggiungi cartella", "Add folder"),
         "tip_add_files" => (
-            "Scegli uno o più video (Ctrl+O)",
-            "Pick one or more videos (Ctrl+O)",
+            concat!("Scegli uno o più video (", key!(), "O)"),
+            concat!("Pick one or more videos (", key!(), "O)"),
         ),
         "tip_add_folder" => (
             "Aggiunge tutti i video della cartella, sottocartelle comprese",
@@ -49,8 +63,8 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         ),
         "options" => ("Opzioni", "Options"),
         "tip_options" => (
-            "Chiavi, lingue e database (Ctrl+,)",
-            "Keys, languages and databases (Ctrl+,)",
+            concat!("Chiavi, lingue e database (", key!(), ",)"),
+            concat!("Keys, languages and databases (", key!(), ",)"),
         ),
         "tab_rename" => ("Rinomina", "Rename"),
         "tab_subs" => ("Sottotitoli", "Subtitles"),
@@ -59,6 +73,11 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         // Elenco vuoto
         "drop_title" => ("Trascina qui film e serie", "Drop films and series here"),
         "drop_release" => ("Rilascia per aggiungere", "Release to add"),
+        // Il Finder copia il nome di un file, non il percorso: sul Mac incollare non si propone.
+        "drop_body" if cfg!(target_os = "macos") => (
+            "File singoli o cartelle intere: i video li cerco anche nelle sottocartelle.",
+            "Single files or whole folders: videos in subfolders are found too.",
+        ),
         "drop_body" => (
             "File singoli o cartelle intere, oppure i loro percorsi incollati con Ctrl+V: i video li cerco anche nelle sottocartelle.",
             "Single files or whole folders, or their paths pasted with Ctrl+V: videos in subfolders are found too.",
@@ -220,15 +239,23 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "do_rename" => ("Rinomina", "Rename"),
         "do_copy" => ("Copia", "Copy"),
         "tip_rename" => (
-            "Applica ai file pronti (Ctrl+Invio)",
-            "Applies to the ready files (Ctrl+Enter)",
+            concat!("Applica ai file pronti (", key!(), "Invio)"),
+            concat!("Applies to the ready files (", key!(), "Enter)"),
         ),
         "undo" => ("Annulla", "Undo"),
         "undo_renamed" => ("rinominati", "renamed"),
         "undo_copied" => ("copiati", "copied"),
         "tip_undo" => (
-            "Rimette i file com'erano prima di questa operazione, anche dopo un riavvio (Ctrl+Z)",
-            "Puts the files back as they were before this operation, even after a restart (Ctrl+Z)",
+            concat!(
+                "Rimette i file com'erano prima di questa operazione, anche dopo un riavvio (",
+                key!(),
+                "Z)"
+            ),
+            concat!(
+                "Puts the files back as they were before this operation, even after a restart (",
+                key!(),
+                "Z)"
+            ),
         ),
         "ago_now" => ("adesso", "just now"),
         "ago_min" => ("min fa", "min ago"),
@@ -251,8 +278,8 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "sub_search" => ("Cerca sottotitoli", "Search subtitles"),
         "sub_download" => ("Scarica", "Download"),
         "tip_sub_download" => (
-            "Scarica i sottotitoli spuntati (Ctrl+Invio)",
-            "Downloads the ticked subtitles (Ctrl+Enter)",
+            concat!("Scarica i sottotitoli spuntati (", key!(), "Invio)"),
+            concat!("Downloads the ticked subtitles (", key!(), "Enter)"),
         ),
         "subs_word" => ("sottotitoli", "subtitles"),
         "card_subs" => ("Sottotitoli", "Subtitles"),

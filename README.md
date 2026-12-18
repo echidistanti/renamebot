@@ -4,12 +4,12 @@
 
 # RenameBot
 
-**Rename films and TV episodes the way your media server likes them, with a preview, an undo and subtitles. For Windows and Linux.**
+**Rename films and TV episodes the way your media server likes them, with a preview, an undo and subtitles. For Windows, Linux and macOS.**
 
 [![Release](https://img.shields.io/github/v/release/echidistanti/renamebot?color=7c4dff)](https://github.com/echidistanti/renamebot/releases/latest)
 [![CI](https://github.com/echidistanti/renamebot/actions/workflows/ci.yml/badge.svg)](https://github.com/echidistanti/renamebot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-2b2d31.svg)](#install)
+[![Platform: Windows, Linux and macOS](https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-2b2d31.svg)](#install)
 [![Rust](https://img.shields.io/badge/written%20in-Rust-b7410e.svg)](https://www.rust-lang.org)
 
 <img src="docs/online.png" alt="RenameBot with three series: the official episode titles from TVmaze in the preview, ready to be renamed" width="760">
@@ -50,21 +50,23 @@ Download from the [latest release](https://github.com/echidistanti/renamebot/rel
 - **`RenameBot-<version>-setup.exe`**: installer for Windows. It asks whether to install for all users or just for you, adds a Start menu entry and, if you like, a desktop shortcut. Uninstalling leaves your settings and undo history in place.
 - **`RenameBot-<version>-windows-x64.zip`**: portable, a single `renamebot.exe`.
 - **`RenameBot-<version>-x86_64.AppImage`**: one file for Linux. `chmod +x` it and run it; nothing is installed. It carries its update information (GitHub releases, `gh-releases-zsync`), so Gear Lever, AppImageUpdate and similar tools tell you when a newer release is out and download only what changed; the `.zsync` file beside it on the release is what they read.
+- **`RenameBot-<version>-macos-arm64.zip`**: `RenameBot.app` for Macs with Apple Silicon (M1 and later). Unzip it and move `RenameBot.app` to *Applications*. It has no Apple developer signature, so the first start is refused: open *System Settings → Privacy & Security*, scroll to the line about RenameBot and press *Open Anyway*. That is needed once for each version. There is no update notice on macOS; download the next release by hand.
 
 **Requirements:** a 64-bit system and a screen that fits a window of 960 × 620.
 
 - *Windows 11.* Windows 10 may work; I have not checked.
+- *macOS 11 or newer, Apple Silicon.* Intel Macs are not supported.
 - *Linux, x86-64.* glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later), X11 or Wayland, OpenGL (Mesa is fine), and `xdg-desktop-portal` for the file dialogs, which every mainstream desktop has. AppImages need FUSE 2 (`libfuse2`; on Ubuntu 24.04 `libfuse2t64`), or start it with `--appimage-extract-and-run`.
 
 **Keys, only for what you use them for.** Renaming from the file name needs nothing. For films from the internet you need a free [TMDB API key](https://www.themoviedb.org/settings/api); series work without it, through TVmaze. Subtitles need an [OpenSubtitles API key](https://www.opensubtitles.com/consumers) to search and an OpenSubtitles account to download. Keys go in *Options*.
 
-RenameBot is not code signed. See [Troubleshooting](#troubleshooting) if Windows complains.
+RenameBot is not code signed. See [Troubleshooting](#troubleshooting) if Windows or macOS complains.
 
 ## Using it
 
 The left column follows the work: what the files are, how to name them, where to put them.
 
-1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), paths copied in your file manager and pasted with `Ctrl+V`, drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line.
+1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), paths copied in your file manager and pasted with `Ctrl+V`, drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line. On macOS every `Ctrl` is `⌘`; there the Finder copies a file's name rather than its path, so drag the files in, or copy them with `⌥⌘C` (*Copy as Pathname*) before `⌘V`.
 2. **Recognition.** Names are recognised automatically and, with *Fill in from online data*, completed with official titles and episode names. Each series or film has a list with the other matches; its pencil searches again with a title you type (`Enter` to search, `Esc` to give up). *Unusual names? Use a mask* opens the [mask](#masks), for names automatic recognition gets wrong. For a single stubborn file, use the pencil on its row.
 3. **Name format:** a preset. *Customise the formats* opens the two formats to write your own; keep it with *Save as…*.
 4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; click *N to review* to list only those, and each of them says how to fix it.
@@ -156,12 +158,12 @@ Free OpenSubtitles accounts have a daily download limit; RenameBot says so when 
 
 ## Data and privacy
 
-| | Windows | Linux |
-| --- | --- | --- |
-| Settings (`config.json`) and undo history (`history.json`) | `%APPDATA%\RenameBot` | `~/.local/share/RenameBot` |
-| Online answers (seven days) | `%LOCALAPPDATA%\RenameBot\http` | `~/.cache/RenameBot/http` |
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Settings (`config.json`) and undo history (`history.json`) | `%APPDATA%\RenameBot` | `~/.local/share/RenameBot` | `~/Library/Application Support/RenameBot` |
+| Online answers (seven days) | `%LOCALAPPDATA%\RenameBot\http` | `~/.cache/RenameBot/http` | `~/Library/Caches/RenameBot/http` |
 
-API keys and the OpenSubtitles password are stored as plain text in `config.json`; on Linux the file is readable only by you. Settings from Bobina are moved over on the first start.
+API keys and the OpenSubtitles password are stored as plain text in `config.json`; on Linux and macOS the file is readable only by you. Settings from Bobina are moved over on the first start.
 
 No accounts of its own, no telemetry, no update check. RenameBot connects to `api.themoviedb.org`, `api.tvmaze.com` and `api.opensubtitles.com` (and the download link OpenSubtitles hands back) only when you turn on online data or search and download subtitles.
 
@@ -171,6 +173,8 @@ I use RenameBot on my own collection. With TMDB data it matched and renamed a re
 
 **Not tried yet against the real service: downloading subtitles from OpenSubtitles.** Search, login and download are covered by tests against recorded answers, but I have not looked at a subtitle it fetched. A report is the most useful thing you can send me.
 
+**macOS is the newest.** CI builds the app on Apple Silicon, runs Clippy and the tests there and starts the app. I have not yet used it on a real Mac.
+
 Accessibility is checked by tests on what the window hands to screen readers (a name and a role for every button drawn by RenameBot, the selected tab, the active filter) and on the focus ring; I have not yet tried it with Narrator or Orca.
 
 About seventy-five automated tests run on Linux and Windows on every push: name recognition, masks, formats, the preview and its conflicts, moving and undoing on real files in temporary folders (two seasons at once, linked subtitles, a failed move, a name that changes only in its capitals on Windows), the history shared by two windows, and the TMDB, TVmaze and OpenSubtitles clients against recorded answers. The window is checked under a virtual display on Linux.
@@ -178,6 +182,7 @@ About seventy-five automated tests run on Linux and Windows on every push: name 
 ## Troubleshooting
 
 - **SmartScreen or Defender warns.** RenameBot is new and unsigned. SmartScreen: *More info → Run anyway*. The source is here and `cargo build --release` produces the same program.
+- **macOS says RenameBot cannot be opened, or that Apple could not verify it.** RenameBot has no Apple developer signature. Open *System Settings → Privacy & Security*, find the line about RenameBot near the bottom and press *Open Anyway*, then confirm. If macOS says the app is damaged instead, the zip was unpacked by something that dropped its signature: unpack it with the Finder, or run `xattr -dr com.apple.quarantine /Applications/RenameBot.app`.
 - **Dropping files on the window does nothing (Linux).** On Wayland the window library does not pass dropped files on. Use *Add files* or *Add folder*, which always work, or copy the files in your file manager and press `Ctrl+V` in RenameBot.
 - **The AppImage does not start (Linux).** Most often FUSE 2 is missing: install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or run it with `--appimage-extract-and-run`. If a file dialog never opens, your desktop lacks `xdg-desktop-portal`; install the one for it.
 - **"TMDB key missing" next to a film.** Films need a TMDB key; add it in *Options*. Series do not.
@@ -196,11 +201,12 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
+packaging/macos/build-app.sh 0.2.0  # on macOS, after cargo build --release: dist/RenameBot-0.2.0-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev` before building. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
 
-**Releases are built by GitHub.** *Actions → Release → Run workflow*, with the version: `release.yml` builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on a Windows runner, the AppImage on Ubuntu 22.04 (with its `.zsync` file), and attaches everything to a draft release. Publishing the draft creates the tag. `ci.yml` runs Clippy and the tests on Linux and Windows on every push to `main`.
+**Releases are built by GitHub.** *Actions → Release → Run workflow*, with the version: `release.yml` builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on a Windows runner, the AppImage on Ubuntu 22.04 (with its `.zsync` file), the Mac app on an Apple Silicon runner, and attaches everything to a draft release. Publishing the draft creates the tag. `ci.yml` runs Clippy and the tests on Linux, Windows and macOS on every push to `main`, and on macOS also packs and starts the app; that zip is kept for a week as an artifact.
 
 ## Project layout
 
@@ -212,21 +218,21 @@ On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev
 | `src/metadata.rs`, `subs.rs`, `http.rs` | TMDB and TVmaze; OpenSubtitles; HTTP with the disk cache |
 | `src/config.rs`, `i18n.rs`, `error.rs`, `fsx.rs` | settings and presets; every text in Italian and English; errors; safe file writes |
 | `assets/`, `docs/` | the icon (SVG source, PNG, ICO); screenshots |
-| `packaging/`, `build.rs`, `.github/workflows/` | Inno Setup script and Linux desktop entry; the exe icon; CI and release |
+| `packaging/`, `build.rs`, `.github/workflows/` | Inno Setup script, Linux desktop entry, the Mac app script and `Info.plist`; the exe icon; CI and release |
 
 ## Contributing
 
-Bug reports are welcome. Please include the RenameBot version, your system (Windows version, or Linux distribution and desktop, X11 or Wayland), what you did and expected, and a few of the file names involved, with anything private removed. For a pull request, keep it small and make sure `cargo fmt`, Clippy and the tests pass, and add any user-visible text to `src/i18n.rs` in both languages.
+Bug reports are welcome. Please include the RenameBot version, your system (Windows or macOS version, or Linux distribution and desktop, X11 or Wayland), what you did and expected, and a few of the file names involved, with anything private removed. For a pull request, keep it small and make sure `cargo fmt`, Clippy and the tests pass, and add any user-visible text to `src/i18n.rs` in both languages.
 
 ## Known limits
 
-- Not code signed. No macOS build yet.
+- Not code signed. macOS: Apple Silicon only, no update notice.
 - Sources are TMDB, TVmaze and OpenSubtitles only: no TheTVDB, no AniDB.
 - Anime with absolute episode numbers are not understood; season and episode are. A file holding two episodes (`S01E01E02`) is named after the first.
 - TVmaze titles are in English only.
 - The command line opens files in the window; there is no renaming without the window.
 - Linux: dropping files on the window does not work under native Wayland.
-- The window is drawn by RenameBot, title bar included, not by the system. Double-click and right-click on the title bar work as usual; the snap layouts Windows 11 shows over the maximise button do not (`Win+arrow` keys do).
+- On Windows and Linux the window is drawn by RenameBot, title bar included, not by the system (on macOS the system's frame and buttons stay). Double-click and right-click on the title bar work as usual; the snap layouts Windows 11 shows over the maximise button do not (`Win+arrow` keys do).
 
 ## Credits
 

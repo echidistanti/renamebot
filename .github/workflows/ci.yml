@@ -23,3 +23,41 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+
+  # Apple Silicon: clippy e test, poi l'app impacchettata e avviata; restano per una settimana lo zip, da provare, e
+  # una schermata della finestra.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo build --release
+      - run: packaging/macos/build-app.sh "0.0.0-ci" target/release/renamebot dist
+      - name: Avvio
+        # Il programma è ancora acceso dopo 15 secondi se la finestra si è aperta.
+        run: |
+          ditto -x -k dist/RenameBot-0.0.0-ci-macos-arm64.zip "$RUNNER_TEMP/app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/app/RenameBot.app"
+          "$RUNNER_TEMP/app/RenameBot.app/Contents/MacOS/renamebot" &
+          pid=$!
+          sleep 15
+          screencapture -x "$RUNNER_TEMP/window.png" || true
+          kill -0 "$pid"
+          kill "$pid"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renamebot-macos-arm64
+          path: dist/*.zip
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-screenshot
+          path: ${{ runner.temp }}/window.png
+          retention-days: 7
+          if-no-files-found: ignore

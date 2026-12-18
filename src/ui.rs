@@ -97,9 +97,23 @@ pub fn apply(ctx: &egui::Context) {
     });
 }
 
-/// Su Windows c'è Segoe UI, che si legge meglio del font incluso; quelli inclusi restano di riserva.
-#[cfg_attr(not(windows), allow(unused_variables))]
+/// Su Windows c'è Segoe UI e sul Mac San Francisco, che si leggono meglio del font incluso; quelli inclusi
+/// restano di riserva.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
 pub fn fonts(ctx: &egui::Context) {
+    #[cfg(target_os = "macos")]
+    if let Ok(bytes) = std::fs::read("/System/Library/Fonts/SFNS.ttf") {
+        let mut defs = egui::FontDefinitions::default();
+        defs.font_data.insert(
+            "sf".into(),
+            std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+        );
+        defs.families
+            .entry(egui::FontFamily::Proportional)
+            .or_default()
+            .insert(0, "sf".into());
+        ctx.set_fonts(defs);
+    }
     #[cfg(windows)]
     {
         use std::sync::Arc;
@@ -599,7 +613,9 @@ pub fn title_bar(ui: &mut Ui, name: &str, w: &TitleWords) {
     });
     let p = ui.painter();
     // L'icona del programma in piccolo: tessera viola con la bobina bianca.
-    let mid = pos2(bar.left() + 25.0, bar.center().y);
+    // Sul Mac i tre pulsanti del sistema stanno a sinistra: nome e icona si spostano oltre, quelli di Windows non ci sono.
+    let past_buttons = if cfg!(target_os = "macos") { 64.0 } else { 0.0 };
+    let mid = pos2(bar.left() + past_buttons + 25.0, bar.center().y);
     p.rect_filled(
         Rect::from_center_size(mid, vec2(16.0, 16.0)),
         CornerRadius::same(5),
@@ -607,12 +623,15 @@ pub fn title_bar(ui: &mut Ui, name: &str, w: &TitleWords) {
     );
     reel(p, mid, 5.8, ON_ACCENT, ACCENT_FILL);
     p.text(
-        pos2(bar.left() + 40.0, bar.center().y),
+        pos2(bar.left() + past_buttons + 40.0, bar.center().y),
         Align2::LEFT_CENTER,
         name,
         FontId::proportional(13.0),
         MUTED,
     );
+    if cfg!(target_os = "macos") {
+        return;
+    }
 
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
