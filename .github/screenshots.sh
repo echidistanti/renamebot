@@ -52,9 +52,16 @@ names=(Blade.Runner.1982.Final.Cut.mkv Il.Sorpasso.1962.ITA.mkv "Solaris (1972).
 for f in "${names[@]}"; do touch "$films/$f"; done
 open_app false "${names[@]/#/$films/}"
 shot films
-xdotool key ctrl+comma # Options
+# Options, in due modi, ognuno col suo scatto: la scorciatoia con Ctrl tenuto a parte, e un clic con pressione
+# e rilascio separati come quello di una persona.
+xdotool keydown ctrl sleep 0.2 key comma sleep 0.2 keyup ctrl
 shot options
 xdotool key Escape
+sleep 1
+xdotool mousemove 1122 62 sleep 0.4 mousedown 1 sleep 0.15 mouseup 1
+shot options_click
+xdotool key Escape
+sleep 1
 click 1090 561 # la matita della riga "documentary no info.mp4"
 click 657 270
 typing "Grizzly Man"
