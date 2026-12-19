@@ -6,8 +6,11 @@
 
 **Tidy film and TV libraries in seconds.**
 
-`Twin.Peaks.S02E07.1080p.WEB-DL.mkv` → `TV Shows/Twin Peaks (1990)/Season 02/Twin Peaks - S02E07 - Lonely Souls.mkv`<br>
-in the folders Plex, Jellyfin and Kodi expect. Preview first, undo any time, subtitles included.
+`Twin.Peaks.S02E07.1080p.WEB-DL.mkv`<br>
+↓<br>
+`TV Shows/Twin Peaks (1990)/Season 02/Twin Peaks - S02E07 - Lonely Souls.mkv`
+
+In the folders Plex, Jellyfin and Kodi expect. Preview first, undo any time, subtitles included.
 
 [![Release](https://img.shields.io/github/v/release/echidistanti/renamebot?color=7c4dff)](https://github.com/echidistanti/renamebot/releases/latest)
 [![CI](https://github.com/echidistanti/renamebot/actions/workflows/ci.yml/badge.svg)](https://github.com/echidistanti/renamebot/actions/workflows/ci.yml)
