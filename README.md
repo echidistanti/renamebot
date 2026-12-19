@@ -114,7 +114,7 @@ Download from the **[latest release](https://github.com/echidistanti/renamebot/r
 **macOS without the *Open Anyway* step.** A file downloaded with `curl` in Terminal is not marked as coming from the internet, so macOS opens the app without asking. Put the version you want in `v` (it is in the release title) and run:
 
 ```sh
-v=0.2.2
+v=0.2.3
 curl -LO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
 ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
 ```
@@ -322,7 +322,7 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/macos/build-app.sh 0.2.2  # on macOS, after cargo build --release: dist/RenameBot-0.2.2-macos-arm64.zip
+packaging/macos/build-app.sh 0.2.3  # on macOS, after cargo build --release: dist/RenameBot-0.2.3-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev` before building. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
