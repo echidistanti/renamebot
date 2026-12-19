@@ -183,6 +183,8 @@ pub struct App {
     mask_error: Option<String>,
     format_error: Option<String>,
     show_options: bool,
+    /// Dove sta il pulsante Options: un clic lì lo gestisce il pulsante, non vale come clic fuori dal pannello.
+    options_button: Option<egui::Rect>,
     /// Le impostazioni di ricerca e l'account OpenSubtitles com'erano all'apertura delle opzioni.
     options_opened_with: Option<(SearchSettings, (String, String, String))>,
     /// Nome del preset da salvare, mentre lo si scrive.
@@ -237,6 +239,7 @@ impl App {
             mask_error: None,
             format_error: None,
             show_options: false,
+            options_button: None,
             options_opened_with: None,
             save_as: None,
             overrides: HashMap::new(),
@@ -1004,10 +1007,10 @@ impl App {
                 } else {
                     Kind::Soft
                 };
-                if ui::pill(ui, tr(l, "options"), kind, 15.0)
-                    .on_hover_text(tr(l, "tip_options"))
-                    .clicked()
-                {
+                let button =
+                    ui::pill(ui, tr(l, "options"), kind, 15.0).on_hover_text(tr(l, "tip_options"));
+                self.options_button = Some(button.rect);
+                if button.clicked() {
                     self.toggle_options();
                 }
             });
@@ -2493,8 +2496,14 @@ impl App {
             self.save_config();
         }
         // Un clic fuori chiude, come per un pannello che compare sopra la finestra; non quando
-        // il clic sceglie una voce da una tendina aperta, che sta su un altro livello.
-        if area.response.clicked_elsewhere() && !ctx.any_popup_open() {
+        // il clic sceglie una voce da una tendina aperta, che sta su un altro livello, né quando è
+        // sul pulsante Options: quello apre o chiude da sé, e contandolo anche qui il pannello si
+        // chiudeva nello stesso istante in cui il pulsante lo apriva.
+        let on_button = ctx
+            .input(|i| i.pointer.interact_pos())
+            .zip(self.options_button)
+            .is_some_and(|(pos, rect)| rect.contains(pos));
+        if area.response.clicked_elsewhere() && !ctx.any_popup_open() && !on_button {
             close = true;
         }
         if close {
