@@ -11,9 +11,11 @@ Xvfb :99 -screen 0 1180x760x24 -nolisten tcp &
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
 sleep 2
 
-shot() { sleep "${2:-1.5}"; import -window root "$out/$1.png"; }
+# Prima di ogni scatto il puntatore va in un punto vuoto dell'anteprima, così niente resta evidenziato.
+shot() { xdotool mousemove 700 660; sleep "${2:-1.5}"; import -window root "$out/$1.png"; }
 click() { xdotool mousemove "$1" "$2" sleep 0.3 click 1; }
-typing() { xdotool type --delay 40 "$1"; }
+# Sostituisce il testo del campo che ha il fuoco.
+typing() { xdotool key ctrl+a; xdotool type --delay 40 "$1"; }
 # $1: dati online (true o false); poi i file da aprire.
 open_app() {
     pkill -x renamebot && sleep 1 || true
@@ -22,6 +24,8 @@ open_app() {
     "$bin" "$@" &
     sleep 25
     pgrep -x renamebot > /dev/null || { echo "RenameBot non è partito" >&2; exit 1; }
+    # Senza un window manager nessuno dà il fuoco alla finestra, e i tasti non arriverebbero.
+    xdotool search --sync --name '^RenameBot$' windowfocus --sync
 }
 
 # Serie, con i titoli degli episodi da TVmaze.
@@ -35,6 +39,7 @@ done
 open_app true "$series"/*
 shot online
 click 349 349 # la matita di Twin Peaks, nel riquadro del riconoscimento
+click 137 349 # il campo del titolo
 typing "Twin Peaks The Return"
 shot query
 
@@ -47,10 +52,10 @@ names=(Blade.Runner.1982.Final.Cut.mkv Il.Sorpasso.1962.ITA.mkv "Solaris (1972).
 for f in "${names[@]}"; do touch "$films/$f"; done
 open_app false "${names[@]/#/$films/}"
 shot films
-click 1122 62 # Options
+xdotool key ctrl+comma # Options
 shot options
-click 1131 130 # chiude Options
-click 1090 536 # la matita della riga "documentary no info.mp4"
+xdotool key Escape
+click 1090 561 # la matita della riga "documentary no info.mp4"
 click 657 270
 typing "Grizzly Man"
 click 532 310
