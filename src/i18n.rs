@@ -203,6 +203,8 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
             "fix the mask, or the data with the pencil",
         ),
         "manual" => ("dati corretti a mano", "data fixed by hand"),
+        "col_old" => ("Nome attuale", "Current name"),
+        "col_new" => ("Nuovo nome", "New name"),
         "edit" => (
             "Correggi i dati di questo file",
             "Fix the data of this file",

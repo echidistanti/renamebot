@@ -15,8 +15,6 @@ pub const FIELD: Color32 = Color32::from_rgb(0x34, 0x38, 0x3b);
 pub const LINE: Color32 = Color32::from_rgb(0x3b, 0x40, 0x44);
 pub const TEXT: Color32 = Color32::from_rgb(0xe8, 0xea, 0xec);
 pub const MUTED: Color32 = Color32::from_rgb(0x9b, 0xa1, 0xa7);
-/// Terzo piano, come il nome di partenza nella coda: più scuro di MUTED, ma ancora a 4,5:1 sulle schede.
-pub const FAINT: Color32 = Color32::from_rgb(0x8e, 0x94, 0x99);
 pub const TITLE: Color32 = Color32::from_rgb(0x0f, 0x10, 0x11);
 /// Accento: barra di avanzamento e contorni.
 pub const ACCENT: Color32 = Color32::from_rgb(0x8b, 0x5c, 0xf6);
@@ -375,11 +373,11 @@ pub fn close(ui: &mut Ui, label: &str) -> Response {
         if hot {
             ui.painter().circle_filled(rect.center(), 13.0, FIELD);
         }
-        cross_lines(
+        draw_icon(
             ui.painter(),
             rect.center(),
-            4.5,
-            Stroke::new(1.6, if hot { TEXT } else { MUTED }),
+            Icon::Remove,
+            if hot { TEXT } else { MUTED },
         );
         focus_ring(ui, &resp, rect);
         if hot {
@@ -457,17 +455,103 @@ pub fn empty_icon(ui: &mut Ui, hot: bool) {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Icon {
     Pencil,
+    Remove,
+    ArrowRight,
+    /// Le quattro dei pulsanti della finestra restano come quelle di Windows.
     Close,
     Minimize,
     Maximize,
     Restore,
 }
 
-/// Un'icona larga circa 16 px attorno a `c`, disegnata con linee.
+/// Tratto delle icone dell'app: a 1x regge accanto al testo da 14 px anche in grigio, 1,25 sparisce.
+const ICON_STROKE: f32 = 1.5;
+
+/// Spezzate su una griglia 16×16 centrata in `c` e scalate a `size` px, con le estremità libere tonde
+/// come nei disegni di partenza (egui le farebbe squadrate).
+fn glyph(
+    p: &Painter,
+    c: Pos2,
+    size: f32,
+    color: Color32,
+    open: &[&[(f32, f32)]],
+    closed: &[&[(f32, f32)]],
+) {
+    let k = size / 16.0;
+    let at = |&(x, y): &(f32, f32)| c + vec2(x - 8.0, y - 8.0) * k;
+    let stroke = Stroke::new(ICON_STROKE, color);
+    for pts in closed {
+        p.add(Shape::closed_line(pts.iter().map(at).collect(), stroke));
+    }
+    for pts in open {
+        p.add(Shape::line(pts.iter().map(at).collect(), stroke));
+        for end in [pts[0], pts[pts.len() - 1]] {
+            p.circle_filled(at(&end), ICON_STROKE / 2.0, color);
+        }
+    }
+}
+
+/// La freccia dei menu a tendina, nello stile delle altre icone (al posto del triangolo di egui).
+pub fn combo_chevron(ui: &Ui, rect: Rect, visuals: &egui::style::WidgetVisuals, _open: bool) {
+    let size = ui.spacing().icon_width;
+    let down: &[(f32, f32)] = &[(4.0, 6.0), (8.0, 10.0), (12.0, 6.0)];
+    glyph(
+        ui.painter(),
+        rect.center(),
+        size,
+        visuals.fg_stroke.color,
+        &[down],
+        &[],
+    );
+}
+
+/// La freccia delle sezioni pieghevoli: punta a destra da chiusa e ruota verso il basso mentre si apre.
+pub fn collapsing_chevron(ui: &mut Ui, openness: f32, resp: &Response) {
+    let color = ui.style().interact(resp).fg_stroke.color;
+    let (s, co) = (openness * std::f32::consts::FRAC_PI_2).sin_cos();
+    let turn = |x: f32, y: f32| {
+        let (dx, dy) = (x - 8.0, y - 8.0);
+        (8.0 + dx * co - dy * s, 8.0 + dx * s + dy * co)
+    };
+    let right = [turn(6.0, 4.0), turn(10.0, 8.0), turn(6.0, 12.0)];
+    let size = ui.spacing().icon_width;
+    glyph(
+        ui.painter(),
+        resp.rect.center(),
+        size,
+        color,
+        &[&right[..]],
+        &[],
+    );
+}
+
+/// Un'icona larga circa 16 px attorno a `c`.
 pub fn draw_icon(p: &Painter, c: Pos2, icon: Icon, color: Color32) {
     let st = |w: f32| Stroke::new(w, color);
     let at = |x: f32, y: f32| c + vec2(x, y);
     match icon {
+        // Matita a 45°, punta in basso a sinistra, con la ghiera vicino al cappuccio.
+        Icon::Pencil => {
+            let body: &[(f32, f32)] = &[
+                (2.5, 13.5),
+                (5.96, 12.72),
+                (13.74, 4.94),
+                (11.06, 2.26),
+                (3.28, 10.04),
+            ];
+            let ferrule: &[(f32, f32)] = &[(9.36, 3.96), (12.04, 6.64)];
+            glyph(p, c, 16.0, color, &[ferrule], &[body]);
+        }
+        Icon::Remove => {
+            let a: &[(f32, f32)] = &[(4.0, 4.0), (12.0, 12.0)];
+            let b: &[(f32, f32)] = &[(12.0, 4.0), (4.0, 12.0)];
+            glyph(p, c, 16.0, color, &[a, b], &[]);
+        }
+        Icon::ArrowRight => {
+            let shaft: &[(f32, f32)] = &[(3.0, 8.0), (13.0, 8.0)];
+            let head: &[(f32, f32)] = &[(9.0, 4.0), (13.0, 8.0), (9.0, 12.0)];
+            glyph(p, c, 16.0, color, &[shaft, head], &[]);
+        }
         Icon::Close => cross_lines(p, c, 5.0, st(1.6)),
         Icon::Minimize => {
             p.line_segment([at(-5.0, 0.0), at(5.0, 0.0)], st(1.3));
@@ -490,16 +574,6 @@ pub fn draw_icon(p: &Painter, c: Pos2, icon: Icon, color: Color32) {
             p.add(Shape::line(
                 vec![at(-2.0, -5.0), at(5.0, -5.0), at(5.0, 2.0)],
                 st(1.3),
-            ));
-        }
-        Icon::Pencil => {
-            // Corpo inclinato, punta in basso a sinistra, cappuccio in alto a destra.
-            p.line_segment([at(-5.0, 5.0), at(4.0, -4.0)], st(3.2));
-            p.line_segment([at(3.0, -7.0), at(7.0, -3.0)], st(1.6));
-            p.add(Shape::convex_polygon(
-                vec![at(-7.0, 7.0), at(-6.2, 3.6), at(-3.6, 6.2)],
-                color,
-                Stroke::NONE,
             ));
         }
     }

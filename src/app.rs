@@ -1126,6 +1126,7 @@ impl App {
                 format!("{}: {mask}", tr(l, "mask"))
             };
             egui::CollapsingHeader::new(RichText::new(header).size(13.5))
+                .icon(ui::collapsing_chevron)
                 .id_salt("mask_section")
                 .default_open(!mask.is_empty())
                 .open(self.mask_error.is_some().then_some(true))
@@ -1231,6 +1232,7 @@ impl App {
                             ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
                         }
                         egui::ComboBox::from_id_salt(("cand", gi))
+                            .icon(ui::combo_chevron)
                             .width(ui.available_width())
                             .truncate()
                             .selected_text(g.candidates[g.selected].label())
@@ -1276,6 +1278,7 @@ impl App {
                 let label = ui.label(muted(tr(l, "preset")));
                 let mut pick = current;
                 egui::ComboBox::from_id_salt("preset")
+                    .icon(ui::combo_chevron)
                     .width(150.0)
                     .selected_text(
                         current
@@ -1345,6 +1348,7 @@ impl App {
             }
             ui.add_space(2.0);
             egui::CollapsingHeader::new(RichText::new(tr(l, "fmt_custom")).size(13.5))
+                .icon(ui::collapsing_chevron)
                 .id_salt("formats")
                 .default_open(current.is_none())
                 .open(self.format_error.is_some().then_some(true))
@@ -1364,6 +1368,7 @@ impl App {
                     }
                     ui.add_space(4.0);
                     egui::CollapsingHeader::new(muted(tr(l, "placeholders")))
+                        .icon(ui::collapsing_chevron)
                         .id_salt("placeholders")
                         .show(ui, |ui| {
                             egui::Grid::new("ph")
@@ -1420,6 +1425,7 @@ impl App {
                 elide_middle(&self.config.dest, fit)
             };
             egui::ComboBox::from_id_salt("dest")
+                .icon(ui::combo_chevron)
                 .width(width)
                 .selected_text(current)
                 .show_ui(ui, |ui| {
@@ -1736,6 +1742,18 @@ impl App {
                 });
                 ui.add_space(6.0);
                 let width = ui.available_width();
+                // Le intestazioni delle due colonne, allineate a quelle delle righe.
+                let (head, _) =
+                    ui.allocate_exact_size(egui::vec2(width, 18.0), egui::Sense::hover());
+                let (old_col, _, new_col, _) = queue_columns(head.shrink2(egui::vec2(8.0, 0.0)));
+                for (col, key) in [(old_col, "col_old"), (new_col, "col_new")] {
+                    ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(col)
+                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    )
+                    .label(RichText::new(tr(l, key)).size(12.0).color(ui::MUTED));
+                }
                 ui.spacing_mut().item_spacing.y = 0.0;
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
@@ -1758,9 +1776,11 @@ impl App {
                                     ui::PANEL,
                                 );
                             }
+                            let inner = rect.shrink2(egui::vec2(8.0, 4.0));
+                            let (old_col, arrow_col, new_col, buttons) = queue_columns(inner);
                             let mut row = ui.new_child(
                                 egui::UiBuilder::new()
-                                    .max_rect(rect.shrink2(egui::vec2(8.0, 4.0)))
+                                    .max_rect(buttons)
                                     .layout(egui::Layout::right_to_left(egui::Align::Center)),
                             );
                             if ui::close(&mut row, tr(l, "remove")).clicked() {
@@ -1778,15 +1798,41 @@ impl App {
                             {
                                 edit = Some(item.source.clone());
                             }
-                            // Il chip compare solo dove c'è qualcosa da sapere: le righe pronte restano pulite.
+                            // Colonna di sinistra: il nome che il file ha adesso.
+                            ui.new_child(
+                                egui::UiBuilder::new()
+                                    .max_rect(old_col)
+                                    .layout(egui::Layout::top_down(egui::Align::Min)),
+                            )
+                            .add(
+                                egui::Label::new(
+                                    RichText::new(file_name(&item.source))
+                                        .size(14.0)
+                                        .color(ui::MUTED),
+                                )
+                                .truncate(),
+                            );
+                            // La freccia sta all'altezza dei due nomi; è decorativa, quindi più spenta del testo.
+                            ui::draw_icon(
+                                ui.painter(),
+                                egui::pos2(arrow_col.center().x, inner.top() + 9.0),
+                                ui::Icon::ArrowRight,
+                                ui::MUTED.gamma_multiply(0.6),
+                            );
+                            // Colonna di destra: il nome nuovo, sotto la cartella; il chip sta in fondo alla colonna,
+                            // e compare solo dove c'è qualcosa da sapere.
+                            let mut col = ui.new_child(
+                                egui::UiBuilder::new()
+                                    .max_rect(new_col)
+                                    .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                            );
                             let (text, color, tip, fix) = self.status_look(&item.status);
                             if item.status != Status::Ok {
-                                ui::chip(&mut row, &text, color).on_hover_text(tr(l, tip));
+                                ui::chip(&mut col, &text, color).on_hover_text(tr(l, tip));
+                                col.add_space(8.0);
                             }
-                            row.add_space(8.0);
-                            row.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                            col.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                let old = file_name(&item.source);
                                 let (name, folder) = match &item.target {
                                     Some(t) => {
                                         let shown = item
@@ -1798,57 +1844,41 @@ impl App {
                                             .parent()
                                             .map(|p| p.display().to_string())
                                             .filter(|p| !p.is_empty());
-                                        (file_name(shown), folder)
+                                        (RichText::new(file_name(shown)).color(ui::TEXT), folder)
                                     }
-                                    None => (old.clone(), None),
+                                    // Senza un nome nuovo la colonna resta vuota: sotto c'è come sistemarla.
+                                    None => (RichText::new("—").color(ui::MUTED), None),
                                 };
-                                let text = |size: f32, c: egui::Color32| egui::TextFormat {
-                                    font_id: egui::FontId::proportional(size),
+                                ui.add(egui::Label::new(name.size(14.0)).truncate());
+                                let small = |c: egui::Color32| egui::TextFormat {
+                                    font_id: egui::FontId::proportional(12.5),
                                     color: c,
                                     ..Default::default()
                                 };
-                                // Riga 1: dove va il file, la cartella in grigio e il nome in chiaro.
-                                let mut head = egui::text::LayoutJob::default();
+                                // Il suggerimento va per primo, così una cartella lunga non lo taglia.
+                                let hint = fix.map(|f| tr(l, f));
+                                let mut parts: Vec<(String, egui::Color32)> = Vec::new();
+                                if let Some(h) = hint {
+                                    parts.push((h.to_string(), color));
+                                }
                                 if let Some(f) = folder {
                                     // La cartella si accorcia al centro: inizio e fine dicono dove si va.
-                                    let fit = (ui.available_width() / 7.2) as usize;
+                                    let fit = (ui.available_width() / 6.4) as usize;
+                                    let room = fit
+                                        .saturating_sub(hint.map_or(0, |h| h.chars().count() + 3))
+                                        .max(14);
                                     let f = format!("{f}{}", std::path::MAIN_SEPARATOR);
-                                    head.append(
-                                        &elide_middle(&f, (fit * 2 / 5).max(14)),
-                                        0.0,
-                                        text(14.0, ui::MUTED),
-                                    );
-                                }
-                                head.append(&name, 0.0, text(14.0, ui::TEXT));
-                                ui.add(egui::Label::new(head).truncate());
-                                // Riga 2: da dove viene, in corsivo più scuro; il suggerimento va per primo così un nome lungo non lo taglia.
-                                let mut parts: Vec<(String, egui::Color32, bool)> = Vec::new();
-                                if let Some(fix) = fix {
-                                    parts.push((tr(l, fix).to_string(), color, false));
-                                }
-                                if item.target.is_some() && item.status != Status::Unchanged {
-                                    parts.push((old, ui::FAINT, true));
+                                    parts.push((elide_middle(&f, room), ui::MUTED));
                                 }
                                 if manual {
-                                    parts.push((
-                                        tr(l, "manual").to_string(),
-                                        ui::ACCENT_TEXT,
-                                        false,
-                                    ));
+                                    parts.push((tr(l, "manual").to_string(), ui::ACCENT_TEXT));
                                 }
                                 let mut job = egui::text::LayoutJob::default();
-                                for (k, (t, c, italics)) in parts.into_iter().enumerate() {
+                                for (k, (t, c)) in parts.into_iter().enumerate() {
                                     if k > 0 {
-                                        job.append(" · ", 0.0, text(12.5, ui::MUTED));
+                                        job.append(" · ", 0.0, small(ui::MUTED));
                                     }
-                                    job.append(
-                                        &t,
-                                        0.0,
-                                        egui::TextFormat {
-                                            italics,
-                                            ..text(12.5, c)
-                                        },
-                                    );
+                                    job.append(&t, 0.0, small(c));
                                 }
                                 ui.add(egui::Label::new(job).truncate());
                             });
@@ -2048,6 +2078,7 @@ impl App {
                                     }
                                     _ if !r.candidates.is_empty() => {
                                         egui::ComboBox::from_id_salt(("subcand", i))
+                                            .icon(ui::combo_chevron)
                                             .width(ui.available_width())
                                             .selected_text(r.candidates[r.selected].label())
                                             .show_ui(ui, |ui| {
@@ -2166,6 +2197,7 @@ impl App {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             let label = ui.label(muted(tr(l, "sub_lang")));
             egui::ComboBox::from_id_salt("sublang")
+                .icon(ui::combo_chevron)
                 .width(200.0)
                 .selected_text(match self.sub_lang {
                     Some(i) => LANGS[i].1,
@@ -2337,6 +2369,7 @@ impl App {
                             .show(ui, |ui| {
                                 let label = ui.label(muted(tr(l, "ui_lang")));
                                 egui::ComboBox::from_id_salt("uilang")
+                                    .icon(ui::combo_chevron)
                                     .width(220.0)
                                     .selected_text(self.config.ui_lang.name())
                                     .show_ui(ui, |ui| {
@@ -2353,6 +2386,7 @@ impl App {
                                 ui.end_row();
                                 let label = ui.label(muted(tr(l, "provider")));
                                 egui::ComboBox::from_id_salt("provider")
+                                    .icon(ui::combo_chevron)
                                     .width(220.0)
                                     .selected_text(self.config.provider.name())
                                     .show_ui(ui, |ui| {
@@ -2374,6 +2408,7 @@ impl App {
                                 }
                                 let label = ui.label(muted(tr(l, "meta_lang")));
                                 egui::ComboBox::from_id_salt("metalang")
+                                    .icon(ui::combo_chevron)
                                     .width(220.0)
                                     .selected_text(match self.config.meta_lang.as_str() {
                                         "en" => "English",
@@ -2491,6 +2526,18 @@ fn elide_middle(s: &str, max: usize) -> String {
     let start: String = chars[..head].iter().collect();
     let end: String = chars[chars.len() - tail..].iter().collect();
     format!("{start}…{end}")
+}
+
+/// Le colonne di una riga della coda: nome attuale, freccia, nome nuovo e, a destra, matita e ×.
+/// Larghezze fisse, così le colonne restano allineate da una riga all'altra anche con chip diversi.
+fn queue_columns(r: egui::Rect) -> (egui::Rect, egui::Rect, egui::Rect, egui::Rect) {
+    // Due pulsanti da 26 px, lo spazio fra loro e quello dal testo.
+    const BUTTONS: f32 = 68.0;
+    const ARROW: f32 = 28.0;
+    let (text, buttons) = r.split_left_right_at_x(r.right() - BUTTONS);
+    let (old, rest) = text.split_left_right_at_x(text.left() + (text.width() - ARROW) / 2.0);
+    let (arrow, new) = rest.split_left_right_at_x(rest.left() + ARROW);
+    (old, arrow, new, buttons)
 }
 
 /// Da quanto tempo, in parole: "adesso", "5 min fa", "3 ore fa", "2 giorni fa".
@@ -2631,6 +2678,18 @@ impl eframe::App for App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_colonne_della_coda_sono_uguali_e_lasciano_posto_ai_pulsanti() {
+        let r = egui::Rect::from_min_size(egui::pos2(10.0, 0.0), egui::vec2(700.0, 42.0));
+        let (old, arrow, new, buttons) = queue_columns(r);
+        assert_eq!(old.left(), 10.0);
+        assert_eq!(old.width(), new.width());
+        assert_eq!(old.right(), arrow.left());
+        assert_eq!(arrow.right(), new.left());
+        assert_eq!(new.right(), buttons.left());
+        assert_eq!(buttons.right(), 710.0);
+    }
 
     #[test]
     fn accorcia_al_centro() {
