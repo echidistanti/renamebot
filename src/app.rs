@@ -1135,13 +1135,15 @@ impl App {
                 .open(self.mask_error.is_some().then_some(true))
                 .show(ui, |ui| {
                     let label = ui.label(muted(tr(l, "mask")));
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.config.mask)
-                            .font(egui::TextStyle::Monospace)
-                            .hint_text(tr(l, "mask_hint"))
-                            .desired_width(f32::INFINITY),
-                    )
-                    .labelled_by(label.id);
+                    let r = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.config.mask)
+                                .font(egui::TextStyle::Monospace)
+                                .hint_text(tr(l, "mask_hint"))
+                                .desired_width(f32::INFINITY),
+                        )
+                        .labelled_by(label.id);
+                    edit_menu(l, &r, false);
                     ui.add(egui::Label::new(muted(tr(l, "mask_help"))).wrap());
                 });
             if let Some(e) = &self.mask_error {
@@ -1192,6 +1194,7 @@ impl App {
                                 .hint_text(tr(l, "query_hint"))
                                 .desired_width(ui.available_width()),
                         );
+                        edit_menu(l, &r, false);
                         if focus {
                             r.request_focus();
                         }
@@ -1324,6 +1327,7 @@ impl App {
                             .hint_text(tr(l, "preset_name"))
                             .desired_width(170.0),
                     );
+                    edit_menu(l, &r, false);
                     r.request_focus();
                     let ok = !name.trim().is_empty();
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -1361,13 +1365,15 @@ impl App {
                         ("fmt_movie", &mut self.config.fmt_movie),
                     ] {
                         let label = ui.label(muted(tr(l, key)));
-                        ui.add(
-                            egui::TextEdit::multiline(text)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_rows(2)
-                                .desired_width(f32::INFINITY),
-                        )
-                        .labelled_by(label.id);
+                        let r = ui
+                            .add(
+                                egui::TextEdit::multiline(text)
+                                    .font(egui::TextStyle::Monospace)
+                                    .desired_rows(2)
+                                    .desired_width(f32::INFINITY),
+                            )
+                            .labelled_by(label.id);
+                        edit_menu(l, &r, false);
                     }
                     ui.add_space(4.0);
                     egui::CollapsingHeader::new(muted(tr(l, "placeholders")))
@@ -1616,8 +1622,10 @@ impl App {
                             ("f_t", &mut ed.fields.t, 340.0),
                         ] {
                             let label = ui.label(muted(tr(l, key)));
-                            ui.add(egui::TextEdit::singleline(field).desired_width(width))
+                            let r = ui
+                                .add(egui::TextEdit::singleline(field).desired_width(width))
                                 .labelled_by(label.id);
+                            edit_menu(l, &r, false);
                             ui.end_row();
                         }
                     });
@@ -2434,12 +2442,14 @@ impl App {
                                 ui.end_row();
                                 let label = ui.label(muted(tr(l, "tmdb_key")));
                                 ui.vertical(|ui| {
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut self.config.tmdb_key)
-                                            .password(true)
-                                            .desired_width(300.0),
-                                    )
-                                    .labelled_by(label.id);
+                                    let r = ui
+                                        .add(
+                                            egui::TextEdit::singleline(&mut self.config.tmdb_key)
+                                                .password(true)
+                                                .desired_width(300.0),
+                                        )
+                                        .labelled_by(label.id);
+                                    edit_menu(l, &r, true);
                                     ui.label(muted(tr(l, "tmdb_help")).size(12.0));
                                 });
                                 ui.end_row();
@@ -2461,12 +2471,14 @@ impl App {
                                     ("os_pass", &mut self.config.os_password, true),
                                 ] {
                                     let label = ui.label(muted(tr(l, key)));
-                                    ui.add(
-                                        egui::TextEdit::singleline(field)
-                                            .password(secret)
-                                            .desired_width(300.0),
-                                    )
-                                    .labelled_by(label.id);
+                                    let r = ui
+                                        .add(
+                                            egui::TextEdit::singleline(field)
+                                                .password(secret)
+                                                .desired_width(300.0),
+                                        )
+                                        .labelled_by(label.id);
+                                    edit_menu(l, &r, secret);
                                     ui.end_row();
                                 }
                             });
@@ -2535,6 +2547,15 @@ fn elide_middle(s: &str, max: usize) -> String {
     let start: String = chars[..head].iter().collect();
     let end: String = chars[chars.len() - tail..].iter().collect();
     format!("{start}…{end}")
+}
+
+/// Il menu del tasto destro dei campi di testo, nella lingua dell'interfaccia; `hidden` per chiavi e password.
+fn edit_menu(l: Lang, field: &egui::Response, hidden: bool) {
+    ui::edit_menu(
+        field,
+        [tr(l, "edit_cut"), tr(l, "edit_copy"), tr(l, "edit_paste")],
+        hidden,
+    );
 }
 
 /// Le colonne di una riga della coda: nome attuale, freccia, nome nuovo e, a destra, matita e ×.

@@ -204,6 +204,9 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         ),
         "manual" => ("dati corretti a mano", "data fixed by hand"),
         "col_old" => ("Nome attuale", "Current name"),
+        "edit_cut" => ("Taglia", "Cut"),
+        "edit_copy" => ("Copia", "Copy"),
+        "edit_paste" => ("Incolla", "Paste"),
         "col_new" => ("Nuovo nome", "New name"),
         "edit" => (
             "Correggi i dati di questo file",

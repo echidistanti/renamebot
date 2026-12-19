@@ -364,6 +364,35 @@ fn cross_lines(p: &Painter, c: Pos2, d: f32, stroke: Stroke) {
     p.line_segment([c + vec2(-d, d), c + vec2(d, -d)], stroke);
 }
 
+/// Il menu del tasto destro di un campo di testo, che egui non ha: taglia, copia e incolla, con i tasti
+/// che fanno lo stesso. `labels` sono le tre voci nella lingua dell'interfaccia; in un campo nascosto
+/// (chiavi e password) resta solo Incolla. Il campo riprende il fuoco prima del comando, perché gli
+/// appunti agiscono sul campo che ce l'ha.
+pub fn edit_menu(field: &Response, labels: [&str; 3], hidden: bool) {
+    field.context_menu(|ui| {
+        let [cut, copy, paste] = labels;
+        for (label, key, cmd, show) in [
+            (cut, egui::Key::X, ViewportCommand::RequestCut, !hidden),
+            (copy, egui::Key::C, ViewportCommand::RequestCopy, !hidden),
+            (paste, egui::Key::V, ViewportCommand::RequestPaste, true),
+        ] {
+            if !show {
+                continue;
+            }
+            let keys = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, key);
+            let text = ui.ctx().format_shortcut(&keys);
+            if ui
+                .add(egui::Button::new(label).shortcut_text(text))
+                .clicked()
+            {
+                field.request_focus();
+                ui.ctx().send_viewport_cmd(cmd);
+                ui.close();
+            }
+        }
+    });
+}
+
 /// Una "x" tonda per chiudere o togliere qualcosa. `label` è ciò che fa, letto dal lettore di schermo
 /// e mostrato come suggerimento.
 pub fn close(ui: &mut Ui, label: &str) -> Response {
