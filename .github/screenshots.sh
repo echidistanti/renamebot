@@ -51,15 +51,10 @@ names=(Blade.Runner.1982.Final.Cut.mkv Il.Sorpasso.1962.ITA.mkv "Solaris (1972).
     Stalker.1979.1080p.mkv Stalker.1979.mkv "documentary no info.mp4" Twin.Peaks.S02E07.mkv)
 for f in "${names[@]}"; do touch "$films/$f"; done
 open_app false "${names[@]/#/$films/}"
-shot films
-# Options, in due modi, ognuno col suo scatto: la scorciatoia con Ctrl tenuto a parte, e un clic con pressione
-# e rilascio separati come quello di una persona.
+# Options con la sua scorciatoia, Ctrl tenuto a parte: con "key ctrl+comma" i tasti arrivano tutti insieme e
+# la finestra non la vede.
 xdotool keydown ctrl sleep 0.2 key comma sleep 0.2 keyup ctrl
 shot options
-xdotool key Escape
-sleep 1
-xdotool mousemove 1122 62 sleep 0.4 mousedown 1 sleep 0.15 mouseup 1
-shot options_click
 xdotool key Escape
 sleep 1
 click 1090 561 # la matita della riga "documentary no info.mp4"
