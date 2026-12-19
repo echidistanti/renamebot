@@ -1,0 +1,27 @@
+# Rifà gli screenshot del README su Linux, con file finti: si avvia a mano da Actions e lascia le immagini
+# per una settimana, da controllare e copiare in docs/.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Librerie di sistema e strumenti
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libgl1-mesa-dri \
+            xvfb xdotool imagemagick
+      - run: cargo build --release
+      - run: bash .github/screenshots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 7
