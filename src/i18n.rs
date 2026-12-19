@@ -191,7 +191,7 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
             "change the format or the destination",
         ),
         "fix_dup" => (
-            "togline uno o rendi il formato più preciso",
+            "toglierne uno o rendi il formato più preciso",
             "remove one or make the format more specific",
         ),
         "fix_missing" => (
@@ -222,7 +222,6 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "reset" => ("Ripristina", "Reset"),
         "cancel" => ("Annulla", "Cancel"),
         "apply_edit" => ("Applica", "Apply"),
-        "from" => ("da", "from"),
         "remove" => ("Togli dall'elenco", "Remove from the list"),
         // Destinazione e barra in basso
         "dest" => ("Destinazione", "Destination"),

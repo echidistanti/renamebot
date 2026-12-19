@@ -1802,42 +1802,53 @@ impl App {
                                     }
                                     None => (old.clone(), None),
                                 };
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(name).size(14.0).color(ui::TEXT),
-                                    )
-                                    .truncate(),
-                                );
-                                let mut job = egui::text::LayoutJob::default();
-                                let small = |c: egui::Color32| egui::TextFormat {
-                                    font_id: egui::FontId::proportional(12.5),
+                                let text = |size: f32, c: egui::Color32| egui::TextFormat {
+                                    font_id: egui::FontId::proportional(size),
                                     color: c,
                                     ..Default::default()
                                 };
-                                // La cartella si accorcia al centro: inizio e fine dicono dove si va.
-                                let fit = (ui.available_width() / 6.4) as usize;
-                                let mut parts: Vec<(String, egui::Color32)> = Vec::new();
+                                // Riga 1: dove va il file, la cartella in grigio e il nome in chiaro.
+                                let mut head = egui::text::LayoutJob::default();
                                 if let Some(f) = folder {
+                                    // La cartella si accorcia al centro: inizio e fine dicono dove si va.
+                                    let fit = (ui.available_width() / 7.2) as usize;
                                     let f = format!("{f}{}", std::path::MAIN_SEPARATOR);
-                                    parts.push((
-                                        elide_middle(&f, (fit * 11 / 20).max(14)),
-                                        ui::MUTED,
-                                    ));
+                                    head.append(
+                                        &elide_middle(&f, (fit * 2 / 5).max(14)),
+                                        0.0,
+                                        text(14.0, ui::MUTED),
+                                    );
                                 }
-                                if item.target.is_some() {
-                                    parts.push((format!("{} {old}", tr(l, "from")), ui::MUTED));
-                                }
+                                head.append(&name, 0.0, text(14.0, ui::TEXT));
+                                ui.add(egui::Label::new(head).truncate());
+                                // Riga 2: da dove viene, in corsivo più scuro; il suggerimento va per primo così un nome lungo non lo taglia.
+                                let mut parts: Vec<(String, egui::Color32, bool)> = Vec::new();
                                 if let Some(fix) = fix {
-                                    parts.push((tr(l, fix).to_string(), color));
+                                    parts.push((tr(l, fix).to_string(), color, false));
+                                }
+                                if item.target.is_some() && item.status != Status::Unchanged {
+                                    parts.push((old, ui::FAINT, true));
                                 }
                                 if manual {
-                                    parts.push((tr(l, "manual").to_string(), ui::ACCENT_TEXT));
+                                    parts.push((
+                                        tr(l, "manual").to_string(),
+                                        ui::ACCENT_TEXT,
+                                        false,
+                                    ));
                                 }
-                                for (k, (t, c)) in parts.into_iter().enumerate() {
+                                let mut job = egui::text::LayoutJob::default();
+                                for (k, (t, c, italics)) in parts.into_iter().enumerate() {
                                     if k > 0 {
-                                        job.append(" · ", 0.0, small(ui::MUTED));
+                                        job.append(" · ", 0.0, text(12.5, ui::MUTED));
                                     }
-                                    job.append(&t, 0.0, small(c));
+                                    job.append(
+                                        &t,
+                                        0.0,
+                                        egui::TextFormat {
+                                            italics,
+                                            ..text(12.5, c)
+                                        },
+                                    );
                                 }
                                 ui.add(egui::Label::new(job).truncate());
                             });

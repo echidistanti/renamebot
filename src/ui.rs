@@ -15,6 +15,8 @@ pub const FIELD: Color32 = Color32::from_rgb(0x34, 0x38, 0x3b);
 pub const LINE: Color32 = Color32::from_rgb(0x3b, 0x40, 0x44);
 pub const TEXT: Color32 = Color32::from_rgb(0xe8, 0xea, 0xec);
 pub const MUTED: Color32 = Color32::from_rgb(0x9b, 0xa1, 0xa7);
+/// Terzo piano, come il nome di partenza nella coda: più scuro di MUTED, ma ancora a 4,5:1 sulle schede.
+pub const FAINT: Color32 = Color32::from_rgb(0x8e, 0x94, 0x99);
 pub const TITLE: Color32 = Color32::from_rgb(0x0f, 0x10, 0x11);
 /// Accento: barra di avanzamento e contorni.
 pub const ACCENT: Color32 = Color32::from_rgb(0x8b, 0x5c, 0xf6);
