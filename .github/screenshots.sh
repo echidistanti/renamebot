@@ -21,6 +21,7 @@ open_app() {
     shift
     "$bin" "$@" &
     sleep 25
+    pgrep -x renamebot > /dev/null || { echo "RenameBot non è partito" >&2; exit 1; }
 }
 
 # Serie, con i titoli degli episodi da TVmaze.

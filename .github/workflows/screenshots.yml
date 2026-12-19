@@ -16,7 +16,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libgl1-mesa-dri \
-            xvfb xdotool imagemagick
+            libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6 libx11-xcb1 xvfb xdotool imagemagick
       - run: cargo build --release
       - run: bash .github/screenshots.sh
       - uses: actions/upload-artifact@v4
