@@ -12,7 +12,7 @@
 
 In the folders Plex, Jellyfin and Kodi expect. Preview first, undo any time, subtitles included.
 
-[![Release](https://img.shields.io/github/v/release/echidistanti/renamebot?color=7c4dff)](https://github.com/echidistanti/renamebot/releases/latest)
+[![Release](https://img.shields.io/github/v/release/echidistanti/renamebot?color=1e6f86)](https://github.com/echidistanti/renamebot/releases/latest)
 [![CI](https://github.com/echidistanti/renamebot/actions/workflows/ci.yml/badge.svg)](https://github.com/echidistanti/renamebot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: Windows, Linux and macOS](https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-2b2d31.svg)](#install)
@@ -151,7 +151,7 @@ The left column follows the work: what the files are, how to name them, where to
 | `Ctrl+,` | open or close *Options* |
 | `Esc` | close *Options*, the pencil dialog or the title search |
 | `Enter` | in the pencil dialog, apply |
-| `Tab` | move between controls; a button with the focus has a violet ring |
+| `Tab` | move between controls; a button with the focus has a teal ring |
 
 *Options* saves every change as you make it and closes with ✕, `Esc`, `Ctrl+,` or a click outside. Changing the TMDB key, the series database or the title language searches again by itself.
 

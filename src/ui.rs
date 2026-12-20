@@ -16,14 +16,15 @@ pub const LINE: Color32 = Color32::from_rgb(0x3b, 0x40, 0x44);
 pub const TEXT: Color32 = Color32::from_rgb(0xe8, 0xea, 0xec);
 pub const MUTED: Color32 = Color32::from_rgb(0x9b, 0xa1, 0xa7);
 pub const TITLE: Color32 = Color32::from_rgb(0x0f, 0x10, 0x11);
-/// Accento: barra di avanzamento e contorni.
-pub const ACCENT: Color32 = Color32::from_rgb(0x8b, 0x5c, 0xf6);
-/// Riempimento dei pulsanti principali: più scuro dell'accento, così il bianco sopra si legge a 5:1.
-pub const ACCENT_FILL: Color32 = Color32::from_rgb(0x7c, 0x4d, 0xee);
-pub const ACCENT_FILL_HOVER: Color32 = Color32::from_rgb(0x85, 0x57, 0xf2);
+/// Accento, ottanio: ogni programma della famiglia ha il suo. Barra di avanzamento e contorni.
+pub const ACCENT: Color32 = Color32::from_rgb(0x2f, 0x93, 0xad);
+/// Riempimento dei pulsanti principali e della tessera dell'icona: il bianco sopra si legge a 5,7:1.
+pub const ACCENT_FILL: Color32 = Color32::from_rgb(0x1e, 0x6f, 0x86);
+/// Sotto il puntatore, un po' più chiaro: il bianco resta sopra 4,5:1.
+pub const ACCENT_FILL_HOVER: Color32 = Color32::from_rgb(0x24, 0x7c, 0x94);
 /// L'accento come testo su fondo scuro: più chiaro, così resta leggibile.
-pub const ACCENT_TEXT: Color32 = Color32::from_rgb(0xb9, 0xa3, 0xfb);
-pub const ACCENT_DIM: Color32 = Color32::from_rgb(0x2b, 0x23, 0x48);
+pub const ACCENT_TEXT: Color32 = Color32::from_rgb(0x86, 0xcd, 0xe0);
+pub const ACCENT_DIM: Color32 = Color32::from_rgb(0x18, 0x32, 0x3a);
 pub const ON_ACCENT: Color32 = Color32::WHITE;
 pub const DANGER: Color32 = Color32::from_rgb(0xff, 0x6e, 0x6e);
 pub const SUCCESS: Color32 = Color32::from_rgb(0x4e, 0xc3, 0x8b);
@@ -181,7 +182,7 @@ impl Kind {
             Kind::Selected => (
                 ACCENT_TEXT,
                 ACCENT_DIM,
-                Color32::from_rgb(0x38, 0x2d, 0x5e),
+                Color32::from_rgb(0x1f, 0x41, 0x4b),
                 Stroke::new(1.0, ACCENT),
             ),
         }
@@ -453,14 +454,20 @@ pub fn bar(ui: &mut Ui, fraction: Option<f32>) {
     }
 }
 
-/// La bobina dell'icona, disegnata con forme: disco, sei fori e mozzo.
-fn reel(p: &Painter, c: Pos2, r: f32, disk: Color32, holes: Color32) {
-    p.circle_filled(c, r, disk);
-    for k in 0..6 {
-        let a = std::f32::consts::TAU * k as f32 / 6.0 - std::f32::consts::FRAC_PI_2;
-        p.circle_filled(c + vec2(a.cos(), a.sin()) * r * 0.6, r * 0.25, holes);
-    }
-    p.circle_filled(c, r * 0.11, holes);
+/// Il ciak dell'icona per una tessera larga `w` centrata in `c`, con le misure di assets/icon-small.svg
+/// (coordinate su 512): lavagna, asta inclinata di 16° sulla cerniera a sinistra e una striscia vuota.
+fn clapper(p: &Painter, c: Pos2, w: f32, ink: Color32, gap: Color32) {
+    let u = w / 480.0;
+    let at = |x: f32, y: f32| c + vec2(x - 256.0, y - 256.0) * u;
+    let r = CornerRadius::same((28.0 * u).round() as u8);
+    p.rect_filled(Rect::from_min_max(at(88.0, 256.0), at(424.0, 432.0)), r, ink);
+    let (s, k) = 16f32.to_radians().sin_cos();
+    let hinge = at(88.0, 236.0);
+    let pt = |along: f32, up: f32| hinge + vec2(along * k - up * s, -along * s - up * k) * u;
+    let bar = vec![pt(0.0, 0.0), pt(336.0, 0.0), pt(336.0, 72.0), pt(0.0, 72.0)];
+    p.add(Shape::convex_polygon(bar, ink, Stroke::NONE));
+    let stripe = vec![pt(138.0, 0.0), pt(198.0, 0.0), pt(234.0, 72.0), pt(174.0, 72.0)];
+    p.add(Shape::convex_polygon(stripe, gap, Stroke::NONE));
 }
 
 /// Bobina in contorno, per l'elenco vuoto; si accende quando ci passa sopra un file trascinato.
@@ -717,16 +724,16 @@ pub fn title_bar(ui: &mut Ui, name: &str, w: &TitleWords) {
         }
     });
     let p = ui.painter();
-    // L'icona del programma in piccolo: tessera viola con la bobina bianca.
+    // L'icona del programma in piccolo: tessera ottanio con il ciak bianco.
     // Sul Mac i tre pulsanti del sistema stanno a sinistra: nome e icona si spostano oltre, quelli di Windows non ci sono.
     let past_buttons = if cfg!(target_os = "macos") { 64.0 } else { 0.0 };
     let mid = pos2(bar.left() + past_buttons + 25.0, bar.center().y);
     p.rect_filled(
         Rect::from_center_size(mid, vec2(16.0, 16.0)),
-        CornerRadius::same(5),
-        ACCENT,
+        CornerRadius::same(4),
+        ACCENT_FILL,
     );
-    reel(p, mid, 5.8, ON_ACCENT, ACCENT_FILL);
+    clapper(p, mid, 16.0, ON_ACCENT, ACCENT_FILL);
     p.text(
         pos2(bar.left() + past_buttons + 40.0, bar.center().y),
         Align2::LEFT_CENTER,

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- icon.svg simplified for 16 and 24 px (icon.ico, title bar): bigger clapperboard, one stripe -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#1e6f86"/>
+  <rect x="88" y="256" width="336" height="176" rx="28" fill="#fff"/>
+  <g transform="rotate(-16 88 236)">
+    <rect x="88" y="164" width="336" height="72" rx="14" fill="#fff"/>
+    <polygon fill="#1e6f86" points="226,236 286,236 322,164 262,164"/>
+  </g>
+</svg>
