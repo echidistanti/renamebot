@@ -114,7 +114,7 @@ Download from the **[latest release](https://github.com/echidistanti/renamebot/r
 **macOS without the *Open Anyway* step.** A file downloaded with `curl` in Terminal is not marked as coming from the internet, so macOS opens the app without asking. Put the version you want in `v` (it is in the release title) and run:
 
 ```sh
-v=0.2.4
+v=0.3.0
 curl -LO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
 ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
 ```
@@ -138,9 +138,9 @@ The left column follows the work: what the files are, how to name them, where to
 1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), paths copied in your file manager and pasted with `Ctrl+V`, drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line. On macOS every `Ctrl` is `⌘`; there the Finder copies a file's name rather than its path, so drag the files in, or copy them with `⌥⌘C` (*Copy as Pathname*) before `⌘V`.
 2. **Recognition.** Names are recognised automatically and, with *Fill in from online data*, completed with official titles and episode names. Each series or film has a list with the other matches; its pencil searches again with a title you type (`Enter` to search, `Esc` to give up). *Unusual names? Use a mask* opens the [mask](#masks), for names automatic recognition gets wrong. For a single stubborn file, use the pencil on its row.
 3. **Name format:** a preset. *Customise the formats* opens the two formats to write your own; keep it with *Save as…*.
-4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; click *N to review* to list only those, and each of them says how to fix it.
+4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; click *N to review* to list only those (the counter fills in while the filter is on), and each of them says how to fix it. Files still waiting for online data are counted apart and are not renamed until it arrives.
 5. **Destination:** *Next to the files*, a recent folder or *Choose folder…*; *Move* or *Copy*; *With subtitles and .nfo*. The bar at the bottom repeats where the files are going, next to *Rename N files* (`Ctrl+Enter`).
-6. **Next:** the *Done* bar after a rename offers *Search subtitles*, which opens the tab with the new names, and *Clear list* for the next batch.
+6. **Next:** the *Done* bar after a rename offers *Search subtitles*, which opens the tab with the new names, and *Clear list* for the next batch; if some files carry data fixed by hand, *Clear list* asks first.
 
 | Key | Does |
 | --- | --- |
@@ -159,6 +159,8 @@ The left column follows the work: what the files are, how to name them, where to
 | --- | --- | --- |
 | Ready | it will be renamed as shown | nothing |
 | Unchanged | the name is already right | nothing |
+| Fetching data | the title and episodes are still being looked up online; the name shown may change, and the file is not counted as ready yet | wait a moment |
+| No online data | the online search gave nothing for this file, so the name would come from the file name alone | *Search again*, search with another title (the pencil in *Recognition*), fix the data with the row's pencil, or turn off online data; with films and no TMDB key, add the key in *Options* |
 | Already exists | a file with that name is in the destination | change the format or the destination |
 | Duplicate name | another file in the list would get the same name, e.g. two copies of a film | remove one, or make the format more specific |
 | Missing `{t}` | the format needs data this file lacks | add it with the pencil, turn on online data, or make the field optional |
@@ -322,7 +324,7 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/macos/build-app.sh 0.2.4  # on macOS, after cargo build --release: dist/RenameBot-0.2.4-macos-arm64.zip
+packaging/macos/build-app.sh 0.3.0  # on macOS, after cargo build --release: dist/RenameBot-0.3.0-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev` before building. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
