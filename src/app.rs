@@ -1910,7 +1910,7 @@ impl App {
                             // pulsante giusto.
                             let mut slot_ui = ui.new_child(
                                 egui::UiBuilder::new()
-                                    .scope_id(egui::Id::new(("preview_row", &item.source)))
+                                    .scope_id(ui.make_persistent_id(("preview_row", &item.source)))
                                     .max_rect(slot),
                             );
                             let ui = &mut slot_ui;
