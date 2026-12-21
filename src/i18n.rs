@@ -69,6 +69,15 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         "tab_rename" => ("Rinomina", "Rename"),
         "tab_subs" => ("Sottotitoli", "Subtitles"),
         "clear" => ("Svuota elenco", "Clear list"),
+        "clear_title" => ("Svuotare l'elenco?", "Clear the list?"),
+        "clear_body_a" => (
+            "Le correzioni fatte a mano su",
+            "The data you fixed by hand on",
+        ),
+        "clear_body_b" => (
+            "andranno perse. I file sul disco restano come sono.",
+            "will be lost. The files on disk stay as they are.",
+        ),
         "files_count" => ("file", "files"),
         // Elenco vuoto
         "drop_title" => ("Trascina qui film e serie", "Drop films and series here"),
@@ -162,7 +171,30 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         ),
         "show_all" => ("Mostra tutti i file", "Show all files"),
         "sum_same" => ("invariati", "unchanged"),
+        "sum_waiting" => ("in attesa", "waiting"),
         "st_ok" => ("Pronto", "Ready"),
+        "st_waiting" => ("Dati in arrivo", "Fetching data"),
+        "tip_waiting" => (
+            "Cerco online titolo ed episodi: il nome può ancora cambiare. Si rinomina appena i dati sono arrivati.",
+            "Looking up the title and episodes online: the name may still change. It can be renamed once the data has arrived.",
+        ),
+        "st_no_online" => ("Senza dati online", "No online data"),
+        "tip_no_online" => (
+            "La ricerca online non ha dato i dati di questo file, e il nome nuovo verrebbe dal solo nome del file. Premi «Cerca di nuovo» o la matita del riquadro Riconoscimento per un altro titolo, correggi i dati con la matita della riga, oppure togli «Completa con i dati online».",
+            "The online search returned no data for this file, so the new name would come from the file name alone. Press “Search again” or the pencil in the Recognition panel for another title, fix the data with the row's pencil, or turn off “Fill in from online data”.",
+        ),
+        "fix_no_online" => (
+            "riprova, cambia titolo o togli i dati online",
+            "retry, change the title or turn off online data",
+        ),
+        "tip_no_online_setup" => (
+            "La ricerca online non è partita: manca la chiave TMDB o non è valida. Inseriscila nelle Opzioni, oppure togli «Completa con i dati online» per usare solo il nome del file.",
+            "The online search did not start: the TMDB key is missing or invalid. Add it in Options, or turn off “Fill in from online data” to use the file name alone.",
+        ),
+        "fix_no_online_setup" => (
+            "aggiungi la chiave TMDB o togli i dati online",
+            "add the TMDB key or turn off online data",
+        ),
         "st_same" => ("Invariato", "Unchanged"),
         "st_exists" => ("Esiste già", "Already exists"),
         "st_dup" => ("Nome doppio", "Duplicate name"),

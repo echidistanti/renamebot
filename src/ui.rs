@@ -194,16 +194,111 @@ pub fn pill(ui: &mut Ui, text: &str, kind: Kind, size: f32) -> Response {
     pill_as(ui, text, kind, size, None)
 }
 
-/// Una scheda: per i lettori di schermo è una scheda, selezionata o no.
+/// Una scheda: testo senza capsula, sottolineato d'accento quando è quella aperta, così non si confonde con i
+/// pulsanti. Per i lettori di schermo è una scheda, selezionata o no.
 pub fn tab(ui: &mut Ui, text: &str, selected: bool) -> Response {
-    let kind = if selected { Kind::Selected } else { Kind::Soft };
-    pill_as(ui, text, kind, 14.0, Some((Role::Tab, selected)))
+    let size = 15.0;
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), FontId::proportional(size), TEXT);
+    let pad = vec2(10.0, 8.0);
+    let (rect, resp) = ui.allocate_exact_size(galley.size() + pad * 2.0, Sense::click());
+    if ui.is_rect_visible(rect) {
+        let hot = resp.hovered();
+        let color = if selected || hot { TEXT } else { MUTED };
+        let at = rect.center() - galley.size() / 2.0;
+        let width = galley.size().x;
+        ui.painter()
+            .galley_with_override_text_color(at, galley, color);
+        if selected {
+            let line = Rect::from_min_size(pos2(at.x, rect.bottom() - 3.0), vec2(width, 2.5));
+            ui.painter()
+                .rect_filled(line, CornerRadius::same(2), ACCENT);
+        }
+        focus_ring(ui, &resp, rect);
+        if hot && !selected {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+    }
+    describe(&resp, ui.is_enabled(), text, Some((Role::Tab, selected)));
+    keep_in_view(&resp);
+    resp
 }
 
-/// Una delle scelte che si escludono a vicenda (Sposta o Copia): si legge come opzione.
-pub fn segment(ui: &mut Ui, text: &str, selected: bool) -> Response {
-    let kind = if selected { Kind::Selected } else { Kind::Soft };
-    pill_as(ui, text, kind, 14.0, Some((Role::RadioButton, selected)))
+/// Scelte che si escludono a vicenda (Sposta o Copia) in un solo controllo: una capsula con dentro, accesa,
+/// quella scelta. Ogni parte si legge come opzione. Restituisce l'indice premuto, se diverso da `selected`.
+pub fn segmented(ui: &mut Ui, options: &[&str], selected: usize) -> Option<usize> {
+    let size = 14.0;
+    let pad = vec2(size * 0.95, size * 0.5);
+    let galleys: Vec<_> = options
+        .iter()
+        .map(|t| {
+            ui.painter()
+                .layout_no_wrap((*t).to_owned(), FontId::proportional(size), TEXT)
+        })
+        .collect();
+    let height = galleys.iter().map(|g| g.size().y).fold(0.0, f32::max) + pad.y * 2.0;
+    let total: f32 = galleys.iter().map(|g| g.size().x + pad.x * 2.0).sum();
+    let (outer, base) = ui.allocate_exact_size(vec2(total, height), Sense::hover());
+    let enabled = ui.is_enabled();
+    let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.5) };
+    if ui.is_rect_visible(outer) {
+        ui.painter().rect(
+            outer,
+            CornerRadius::same(255),
+            FIELD,
+            Stroke::new(1.0, LINE),
+            StrokeKind::Inside,
+        );
+    }
+    let mut picked = None;
+    let mut x = outer.left();
+    for (i, galley) in galleys.into_iter().enumerate() {
+        let w = galley.size().x + pad.x * 2.0;
+        let rect = Rect::from_min_size(pos2(x, outer.top()), vec2(w, height));
+        x += w;
+        let on = i == selected;
+        let resp = ui.interact(rect, base.id.with(i), Sense::click());
+        if ui.is_rect_visible(rect) {
+            let knob = rect.shrink(2.0);
+            if on {
+                ui.painter().rect(
+                    knob,
+                    CornerRadius::same(255),
+                    dim(ACCENT_DIM),
+                    Stroke::new(1.0, dim(ACCENT)),
+                    StrokeKind::Inside,
+                );
+            } else if resp.hovered() && enabled {
+                ui.painter()
+                    .rect_filled(knob, CornerRadius::same(255), HOVER);
+            }
+            let color = if on { ACCENT_TEXT } else { TEXT };
+            ui.painter().galley_with_override_text_color(
+                rect.center() - galley.size() / 2.0,
+                galley,
+                dim(color),
+            );
+            focus_ring(ui, &resp, rect);
+        }
+        describe(&resp, enabled, options[i], Some((Role::RadioButton, on)));
+        keep_in_view(&resp);
+        if resp.hovered() && enabled && !on {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if resp.clicked() && !on {
+            picked = Some(i);
+        }
+    }
+    picked
+}
+
+/// Un controllo che prende il fuoco dalla tastiera fuori vista (per esempio la riga sotto l'ultima visibile
+/// dell'anteprima) fa scorrere l'elenco fino a sé: senza, la Tab finirebbe su pulsanti che non si vedono.
+fn keep_in_view(resp: &Response) {
+    if resp.gained_focus() {
+        resp.scroll_to_me(None);
+    }
 }
 
 /// Anello attorno al controllo che ha il fuoco della tastiera. Il clic col mouse non dà il fuoco,
@@ -274,6 +369,7 @@ fn pill_as(ui: &mut Ui, text: &str, kind: Kind, size: f32, role: Option<(Role, b
         focus_ring(ui, &resp, rect);
     }
     describe(&resp, ui.is_enabled(), text, role);
+    keep_in_view(&resp);
     if resp.hovered() && ui.is_enabled() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -334,7 +430,9 @@ fn chip_impl(ui: &mut Ui, text: &str, color: Color32, toggle: Option<bool>) -> R
     if ui.is_rect_visible(rect) {
         let on = toggle == Some(true);
         let hot = toggle.is_some() && resp.hovered();
-        let stroke = if on || hot {
+        // Acceso è pieno, col testo scuro: si distingue dal passaggio del puntatore, che dà solo il contorno.
+        let (fill, ink) = if on { (color, BG) } else { (fill, color) };
+        let stroke = if hot && !on {
             Stroke::new(1.0, color)
         } else {
             Stroke::NONE
@@ -346,12 +444,18 @@ fn chip_impl(ui: &mut Ui, text: &str, color: Color32, toggle: Option<bool>) -> R
             stroke,
             StrokeKind::Inside,
         );
-        ui.painter()
-            .galley(rect.center() - galley.size() / 2.0, galley, color);
+        ui.painter().galley_with_override_text_color(
+            rect.center() - galley.size() / 2.0,
+            galley,
+            ink,
+        );
         focus_ring(ui, &resp, rect);
         if hot {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
+    }
+    if toggle.is_some() {
+        keep_in_view(&resp);
     }
     match toggle {
         Some(on) => describe(&resp, ui.is_enabled(), text, Some((Role::Button, on))),
@@ -415,6 +519,7 @@ pub fn close(ui: &mut Ui, label: &str) -> Response {
         }
     }
     describe(&resp, ui.is_enabled(), label, None);
+    keep_in_view(&resp);
     resp.on_hover_text(label)
 }
 
@@ -646,6 +751,7 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, on: bool, size: f32, label: &str) ->
         focus_ring(ui, &resp, rect);
     }
     describe(&resp, ui.is_enabled(), label, None);
+    keep_in_view(&resp);
     if resp.hovered() && ui.is_enabled() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -865,7 +971,7 @@ mod tests {
             icon_button(ui, Icon::Pencil, false, 26.0, "Correggi i dati");
             close(ui, "Togli dall'elenco");
             tab(ui, "Sottotitoli", true);
-            segment(ui, "Copia", false);
+            segmented(ui, &["Sposta", "Copia"], 0);
             chip(ui, "2 da rivedere", WARN);
             chip_toggle(ui, "3 da rivedere", WARN, true);
         });
@@ -879,6 +985,7 @@ mod tests {
         has(Role::Button, "Correggi i dati", None);
         has(Role::Button, "Togli dall'elenco", None);
         has(Role::Tab, "Sottotitoli", Some(true));
+        has(Role::RadioButton, "Sposta", Some(true));
         has(Role::RadioButton, "Copia", Some(false));
         has(Role::Label, "2 da rivedere", None);
         has(Role::Button, "3 da rivedere", Some(true));
