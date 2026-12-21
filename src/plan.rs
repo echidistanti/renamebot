@@ -19,6 +19,12 @@ pub enum Status {
     Missing(Vec<String>),
     /// La maschera non corrisponde al nome.
     NoMatch,
+    /// I dati online per questo file sono ancora in arrivo: il nome può cambiare.
+    Waiting,
+    /// La ricerca online non ha dato i dati per questo file; `setup` se il motivo è la chiave o l'account.
+    NoOnlineData {
+        setup: bool,
+    },
 }
 
 impl Status {

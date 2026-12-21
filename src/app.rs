@@ -208,6 +208,8 @@ pub struct App {
     generation: u64,
     /// L'anteprima mostra solo i file da rivedere.
     only_review: bool,
+    /// Si chiede conferma prima di svuotare un elenco con dati corretti a mano.
+    confirm_clear: bool,
     revision: u64,
     notify: Notify,
     rx: Receiver<Msg>,
@@ -256,6 +258,7 @@ impl App {
             focus_query: false,
             generation: 0,
             only_review: false,
+            confirm_clear: false,
             revision: 0,
             notify: Notify {
                 tx,
@@ -379,6 +382,9 @@ impl App {
                     dest.as_deref(),
                     &|p| Self::resolve_info(mask.as_ref(), online, groups, &self.overrides, p),
                 );
+                if online {
+                    mark_online_state(&mut self.plan, mask.as_ref(), &self.groups, &self.overrides);
+                }
             }
             (e, m, k) => {
                 self.format_error = e.err().or(m.err());
@@ -476,6 +482,8 @@ impl App {
         if !g.spec.is_episode {
             return;
         }
+        // Gli episodi della serie di prima non valgono per quella nuova: finché non arrivano, niente titoli.
+        g.episodes.clear();
         g.state = GroupState::Loading;
         let (f, cfg, n) = (
             self.meta_http.clone(),
@@ -831,6 +839,75 @@ impl App {
         self.plan_key.clear();
     }
 
+    /// Svuota l'elenco; se ci sono dati corretti a mano, che andrebbero persi, prima chiede conferma.
+    fn request_clear(&mut self) {
+        if self.overrides.is_empty() {
+            self.clear_all();
+        } else {
+            self.confirm_clear = true;
+        }
+    }
+
+    /// La conferma di "Svuota elenco" quando ci sono dati corretti a mano.
+    fn clear_modal(&mut self, ctx: &egui::Context) {
+        if !self.confirm_clear {
+            return;
+        }
+        let l = self.lang();
+        let n = self.overrides.len();
+        let mut confirm = false;
+        let mut cancel = false;
+        let resp = egui::Modal::new(egui::Id::NULL.with("clear"))
+            .frame(
+                egui::Frame::new()
+                    .fill(ui::CARD)
+                    .stroke(Stroke::new(1.0, ui::LINE))
+                    .corner_radius(egui::CornerRadius::same(14))
+                    .inner_margin(Margin::same(18)),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(420.0);
+                ui::heading(ui, tr(l, "clear_title"));
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(muted(format!(
+                        "{} {n} {} {}",
+                        tr(l, "clear_body_a"),
+                        files_word(l, n),
+                        tr(l, "clear_body_b")
+                    )))
+                    .wrap(),
+                );
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    // I due pulsanti a destra, Annulla per primo: la Tab lo incontra prima di Svuota.
+                    let pill = |ui: &egui::Ui, t: &str| {
+                        ui.painter()
+                            .layout_no_wrap(
+                                t.to_owned(),
+                                egui::FontId::proportional(14.0),
+                                ui::TEXT,
+                            )
+                            .size()
+                            .x
+                            + 14.0 * 0.95 * 2.0
+                    };
+                    let need = pill(ui, tr(l, "cancel"))
+                        + pill(ui, tr(l, "clear"))
+                        + ui.spacing().item_spacing.x;
+                    ui.add_space((ui.available_width() - need).max(0.0));
+                    cancel = ui::button(ui, tr(l, "cancel"), Kind::Soft).clicked();
+                    confirm = ui::button(ui, tr(l, "clear"), Kind::Primary).clicked();
+                });
+            });
+        if confirm {
+            self.confirm_clear = false;
+            self.clear_all();
+        } else if cancel || resp.should_close() {
+            self.confirm_clear = false;
+        }
+    }
+
     /// Dopo aver aggiunto file: con i dati online attivi la ricerca riparte (la cache la rende leggera).
     fn after_add(&mut self) {
         if self.config.online && !self.files.is_empty() {
@@ -899,9 +976,13 @@ impl App {
             self.save_as = None;
             self.editing = None;
             self.query_edit = None;
+            self.confirm_clear = false;
         }
         // Mentre si scrive in un campo Ctrl+Z annulla il testo, e nessuna scorciatoia deve partire.
-        let free = !ctx.egui_wants_keyboard_input() && self.editing.is_none() && !self.show_options;
+        let free = !ctx.egui_wants_keyboard_input()
+            && self.editing.is_none()
+            && !self.show_options
+            && !self.confirm_clear;
         if !(free && idle) {
             return;
         }
@@ -1030,7 +1111,7 @@ impl App {
                 if !self.files.is_empty() {
                     ui.add_enabled_ui(self.busy.is_none(), |ui| {
                         if ui::button(ui, tr(l, "clear"), Kind::Soft).clicked() {
-                            self.clear_all();
+                            self.request_clear();
                         }
                     });
                     let n = self.files.len();
@@ -1182,42 +1263,60 @@ impl App {
                     *edit = Some((g.spec.key.clone(), g.spec.query.clone()));
                 }
             };
+            // In ogni riga i controlli nascono nell'ordine in cui si leggono, così la Tab va da sinistra a destra;
+            // lo spazio per quelli a destra si misura prima.
             if let Some(text) = editing {
                 ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui::close(ui, tr(l, "cancel")).clicked() {
-                            cancel = true;
-                        }
-                        let go = ui::button(ui, tr(l, "search"), Kind::Primary).clicked();
-                        let r = ui.add(
-                            egui::TextEdit::singleline(text)
-                                .hint_text(tr(l, "query_hint"))
-                                .desired_width(ui.available_width()),
-                        );
-                        edit_menu(l, &r, false);
-                        if focus {
-                            r.request_focus();
-                        }
-                        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if go || enter {
-                            search = Some((g.spec.key.clone(), text.clone()));
-                        }
-                    });
+                    let gap = ui.spacing().item_spacing.x;
+                    let search_w = ui
+                        .painter()
+                        .layout_no_wrap(
+                            tr(l, "search").to_owned(),
+                            egui::FontId::proportional(14.0),
+                            ui::TEXT,
+                        )
+                        .size()
+                        .x
+                        + 14.0 * 0.95 * 2.0;
+                    let r = ui.add(
+                        egui::TextEdit::singleline(text)
+                            .hint_text(tr(l, "query_hint"))
+                            .desired_width(
+                                (ui.available_width() - search_w - 26.0 - gap * 2.0).max(60.0),
+                            ),
+                    );
+                    edit_menu(l, &r, false);
+                    if focus {
+                        r.request_focus();
+                    }
+                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    let go = ui::button(ui, tr(l, "search"), Kind::Primary).clicked();
+                    if ui::close(ui, tr(l, "cancel")).clicked() {
+                        cancel = true;
+                    }
+                    if go || enter {
+                        search = Some((g.spec.key.clone(), text.clone()));
+                    }
                 });
                 ui.add_space(4.0);
             } else if g.candidates.is_empty() {
                 ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        pencil(ui, &mut edit);
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let w = (ui.available_width() - 24.0 - ui.spacing().item_spacing.x).max(0.0);
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(w, 24.0),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            // Tiene la matita sul bordo destro anche con un titolo corto.
+                            ui.set_min_width(w);
                             if g.state == GroupState::Loading {
                                 ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
                             }
                             ui.add(
                                 egui::Label::new(RichText::new(&g.spec.query).strong()).truncate(),
                             );
-                        });
-                    });
+                        },
+                    );
+                    pencil(ui, &mut edit);
                 });
             }
             if let GroupState::Failed(e) = &g.state
@@ -1232,22 +1331,23 @@ impl App {
             if !g.candidates.is_empty() {
                 let mut sel = g.selected;
                 ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        pencil(ui, &mut edit);
-                        if g.state == GroupState::Loading {
-                            ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
-                        }
-                        egui::ComboBox::from_id_salt(("cand", gi))
-                            .icon(ui::combo_chevron)
-                            .width(ui.available_width())
-                            .truncate()
-                            .selected_text(g.candidates[g.selected].label())
-                            .show_ui(ui, |ui| {
-                                for (i, c) in g.candidates.iter().enumerate() {
-                                    ui.selectable_value(&mut sel, i, c.label());
-                                }
-                            });
-                    });
+                    let gap = ui.spacing().item_spacing.x;
+                    let loading = g.state == GroupState::Loading;
+                    let spinner = if loading { 14.0 + gap } else { 0.0 };
+                    egui::ComboBox::from_id_salt(("cand", gi))
+                        .icon(ui::combo_chevron)
+                        .width((ui.available_width() - 24.0 - gap - spinner).max(60.0))
+                        .truncate()
+                        .selected_text(g.candidates[g.selected].label())
+                        .show_ui(ui, |ui| {
+                            for (i, c) in g.candidates.iter().enumerate() {
+                                ui.selectable_value(&mut sel, i, c.label());
+                            }
+                        });
+                    if loading {
+                        ui.add(egui::Spinner::new().size(14.0).color(ui::MUTED));
+                    }
+                    pencil(ui, &mut edit);
                 });
                 if sel != g.selected {
                     pick = Some((gi, sel));
@@ -1462,12 +1562,15 @@ impl App {
                 });
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
-                for (a, key) in [(Action::Move, "act_move"), (Action::Copy, "act_copy")] {
-                    let on = self.config.action == a;
-                    if ui::segment(ui, tr(l, key), on).clicked() && !on {
-                        self.config.action = a;
-                        changed = true;
-                    }
+                let actions = [Action::Move, Action::Copy];
+                let current = actions
+                    .iter()
+                    .position(|a| *a == self.config.action)
+                    .unwrap_or(0);
+                if let Some(i) = ui::segmented(ui, &[tr(l, "act_move"), tr(l, "act_copy")], current)
+                {
+                    self.config.action = actions[i];
+                    changed = true;
                 }
                 ui.add_space(6.0);
                 if ui
@@ -1529,6 +1632,19 @@ impl App {
                     Some("fix_missing"),
                 )
             }
+            Status::Waiting => (tr(l, "st_waiting").into(), ui::MUTED, "tip_waiting", None),
+            Status::NoOnlineData { setup: false } => (
+                tr(l, "st_no_online").into(),
+                ui::WARN,
+                "tip_no_online",
+                Some("fix_no_online"),
+            ),
+            Status::NoOnlineData { setup: true } => (
+                tr(l, "st_no_online").into(),
+                ui::WARN,
+                "tip_no_online_setup",
+                Some("fix_no_online_setup"),
+            ),
         }
     }
 
@@ -1699,19 +1815,17 @@ impl App {
         }
     }
 
-    /// L'anteprima riempie lo spazio che resta; le righe fuori vista non si disegnano.
-    /// In prima riga il nome nuovo del file, sotto la cartella d'arrivo, il nome vecchio e,
-    /// se serve, come rimediare.
+    /// L'anteprima riempie lo spazio che resta; si disegnano solo le righe in vista, più una sopra e una sotto.
+    /// In prima riga il nome nuovo del file e, se serve, lo stato; sotto la cartella d'arrivo oppure, per i file
+    /// da rivedere, come rimediare.
     fn preview_card(&mut self, ui: &mut egui::Ui) {
         const ROW: f32 = 50.0;
         let l = self.lang();
-        let ready = self.plan.iter().filter(|i| i.status == Status::Ok).count();
-        let same = self
-            .plan
-            .iter()
-            .filter(|i| i.status == Status::Unchanged)
-            .count();
-        let review = self.plan.len() - ready - same;
+        let count = |s: &Status| self.plan.iter().filter(|i| i.status == *s).count();
+        let ready = count(&Status::Ok);
+        let same = count(&Status::Unchanged);
+        let waiting = count(&Status::Waiting);
+        let review = self.plan.len() - ready - same - waiting;
         if review == 0 {
             self.only_review = false;
         }
@@ -1733,6 +1847,14 @@ impl App {
                     ui::heading(ui, tr(l, "card_preview"));
                     ui.add_space(6.0);
                     ui::chip(ui, &format!("{ready} {}", tr(l, "sum_ready")), ui::SUCCESS);
+                    if waiting > 0 {
+                        ui::chip(
+                            ui,
+                            &format!("{waiting} {}", tr(l, "sum_waiting")),
+                            ui::MUTED,
+                        )
+                        .on_hover_text(tr(l, "tip_waiting"));
+                    }
                     if review > 0 {
                         let tip = if self.only_review {
                             "show_all"
@@ -1768,9 +1890,30 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
-                    .show_rows(ui, ROW, rows.len(), |ui, range| {
-                        for k in range {
-                            let item = &self.plan[rows[k]];
+                    .show_viewport(ui, |ui, viewport| {
+                        ui.set_height(ROW * rows.len() as f32);
+                        let origin = ui.max_rect().left_top();
+                        // Una riga in più sopra e una sotto quelle in vista: la Tab ci arriva, e il pulsante che
+                        // prende il fuoco fa scorrere l'elenco (ui::keep_in_view). Così con la tastiera si
+                        // raggiunge ogni riga, non solo quelle che stanno nella finestra.
+                        let first =
+                            ((viewport.min.y / ROW).floor().max(0.0) as usize).saturating_sub(1);
+                        let last =
+                            ((viewport.max.y / ROW).ceil().max(0.0) as usize + 1).min(rows.len());
+                        for (k, &row) in rows.iter().enumerate().take(last).skip(first) {
+                            let item = &self.plan[row];
+                            let slot = egui::Rect::from_min_size(
+                                origin + egui::vec2(0.0, k as f32 * ROW),
+                                egui::vec2(width, ROW),
+                            );
+                            // Un identificativo per file, non per posizione: scorrendo, il fuoco resta sul
+                            // pulsante giusto.
+                            let mut slot_ui = ui.new_child(
+                                egui::UiBuilder::new()
+                                    .scope_id(egui::Id::new(("preview_row", &item.source)))
+                                    .max_rect(slot),
+                            );
+                            let ui = &mut slot_ui;
                             let (rect, resp) = ui
                                 .allocate_exact_size(egui::vec2(width, ROW), egui::Sense::hover());
                             if k > 0 {
@@ -1789,17 +1932,16 @@ impl App {
                             }
                             let inner = rect.shrink2(egui::vec2(8.0, 4.0));
                             let (old_col, arrow_col, new_col, buttons) = queue_columns(inner);
-                            let mut row = ui.new_child(
-                                egui::UiBuilder::new()
-                                    .max_rect(buttons)
-                                    .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                            // Matita e "x" nell'ordine in cui si leggono, così la Tab va da sinistra a destra.
+                            let button = egui::vec2(26.0, 26.0);
+                            let remove_rect = egui::Rect::from_center_size(
+                                egui::pos2(buttons.right() - 13.0, buttons.center().y),
+                                button,
                             );
-                            if ui::close(&mut row, tr(l, "remove")).clicked() {
-                                remove = Some(item.source.clone());
-                            }
+                            let edit_rect = remove_rect.translate(egui::vec2(-34.0, 0.0));
                             let manual = self.overrides.contains_key(&item.source);
                             if ui::icon_button(
-                                &mut row,
+                                &mut ui.new_child(egui::UiBuilder::new().max_rect(edit_rect)),
                                 ui::Icon::Pencil,
                                 manual,
                                 26.0,
@@ -1808,6 +1950,14 @@ impl App {
                             .clicked()
                             {
                                 edit = Some(item.source.clone());
+                            }
+                            if ui::close(
+                                &mut ui.new_child(egui::UiBuilder::new().max_rect(remove_rect)),
+                                tr(l, "remove"),
+                            )
+                            .clicked()
+                            {
+                                remove = Some(item.source.clone());
                             }
                             // Colonna di sinistra: il nome che il file ha adesso.
                             ui.new_child(
@@ -1830,69 +1980,96 @@ impl App {
                                 ui::Icon::ArrowRight,
                                 ui::MUTED.gamma_multiply(0.6),
                             );
-                            // Colonna di destra: il nome nuovo, sotto la cartella; il chip sta in fondo alla colonna,
-                            // e compare solo dove c'è qualcosa da sapere.
-                            let mut col = ui.new_child(
+                            // Colonna di destra. In alto il nome nuovo e, solo dove c'è qualcosa da sapere, il chip
+                            // dello stato; in basso, su tutta la larghezza, la cartella oppure il rimedio.
+                            let (name_line, small_line) =
+                                new_col.split_top_bottom_at_y(new_col.top() + 21.0);
+                            let (text, color, tip, fix) = self.status_look(&item.status);
+                            let mut top = ui.new_child(
                                 egui::UiBuilder::new()
-                                    .max_rect(new_col)
+                                    .max_rect(name_line)
                                     .layout(egui::Layout::right_to_left(egui::Align::Center)),
                             );
-                            let (text, color, tip, fix) = self.status_look(&item.status);
                             if item.status != Status::Ok {
-                                ui::chip(&mut col, &text, color).on_hover_text(tr(l, tip));
-                                col.add_space(8.0);
+                                ui::chip(&mut top, &text, color).on_hover_text(tr(l, tip));
+                                top.add_space(8.0);
                             }
-                            col.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                                ui.spacing_mut().item_spacing.y = 2.0;
-                                let (name, folder) = match &item.target {
-                                    Some(t) => {
-                                        let shown = item
-                                            .source
-                                            .parent()
-                                            .and_then(|b| t.strip_prefix(b).ok())
-                                            .unwrap_or(t);
-                                        let folder = shown
-                                            .parent()
-                                            .map(|p| p.display().to_string())
-                                            .filter(|p| !p.is_empty());
-                                        (RichText::new(file_name(shown)).color(ui::TEXT), folder)
-                                    }
-                                    // Senza un nome nuovo la colonna resta vuota: sotto c'è come sistemarla.
-                                    None => (RichText::new("—").color(ui::MUTED), None),
-                                };
-                                ui.add(egui::Label::new(name.size(14.0)).truncate());
-                                let small = |c: egui::Color32| egui::TextFormat {
-                                    font_id: egui::FontId::proportional(12.5),
-                                    color: c,
-                                    ..Default::default()
-                                };
-                                // Il suggerimento va per primo, così una cartella lunga non lo taglia.
-                                let hint = fix.map(|f| tr(l, f));
-                                let mut parts: Vec<(String, egui::Color32)> = Vec::new();
-                                if let Some(h) = hint {
-                                    parts.push((h.to_string(), color));
+                            let (name, folder) = match &item.target {
+                                Some(t) => {
+                                    let shown = item
+                                        .source
+                                        .parent()
+                                        .and_then(|b| t.strip_prefix(b).ok())
+                                        .unwrap_or(t);
+                                    let folder = shown
+                                        .parent()
+                                        .map(|p| {
+                                            format!("{}{}", p.display(), std::path::MAIN_SEPARATOR)
+                                        })
+                                        .filter(|p| p.len() > 1);
+                                    // Il nome in attesa dei dati online è provvisorio: si scrive più spento.
+                                    let ink = if item.status == Status::Waiting {
+                                        ui::MUTED
+                                    } else {
+                                        ui::TEXT
+                                    };
+                                    (RichText::new(file_name(shown)).color(ink), folder)
                                 }
-                                if let Some(f) = folder {
-                                    // La cartella si accorcia al centro: inizio e fine dicono dove si va.
-                                    let fit = (ui.available_width() / 6.4) as usize;
-                                    let room = fit
-                                        .saturating_sub(hint.map_or(0, |h| h.chars().count() + 3))
-                                        .max(14);
-                                    let f = format!("{f}{}", std::path::MAIN_SEPARATOR);
-                                    parts.push((elide_middle(&f, room), ui::MUTED));
+                                // Senza un nome nuovo la colonna resta vuota: sotto c'è come sistemarla.
+                                None => (RichText::new("—").color(ui::MUTED), None),
+                            };
+                            top.with_layout(
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.add(egui::Label::new(name.size(14.0)).truncate());
+                                },
+                            );
+                            let small = |c: egui::Color32| egui::TextFormat {
+                                font_id: egui::FontId::proportional(12.5),
+                                color: c,
+                                ..Default::default()
+                            };
+                            // Per un file da rivedere il rigo piccolo è tutto per il rimedio, che così non si
+                            // taglia; la cartella resta nel suggerimento, insieme al testo intero.
+                            let hint = fix.map(|f| tr(l, f));
+                            let mut parts: Vec<(String, egui::Color32)> = Vec::new();
+                            let mut tooltip: Vec<String> = Vec::new();
+                            if let Some(h) = hint {
+                                parts.push((h.to_string(), color));
+                                tooltip.push(h.to_string());
+                            } else if let Some(f) = &folder {
+                                // La cartella si accorcia al centro: inizio e fine dicono dove si va.
+                                let fit = (small_line.width() / 6.4) as usize;
+                                parts.push((elide_middle(f, fit.max(14)), ui::MUTED));
+                            }
+                            if let Some(f) = folder {
+                                tooltip.push(f);
+                            }
+                            if manual {
+                                parts.push((tr(l, "manual").to_string(), ui::ACCENT_TEXT));
+                                tooltip.push(tr(l, "manual").to_string());
+                            }
+                            let mut job = egui::text::LayoutJob::default();
+                            for (k, (t, c)) in parts.into_iter().enumerate() {
+                                if k > 0 {
+                                    job.append(" · ", 0.0, small(ui::MUTED));
                                 }
-                                if manual {
-                                    parts.push((tr(l, "manual").to_string(), ui::ACCENT_TEXT));
-                                }
-                                let mut job = egui::text::LayoutJob::default();
-                                for (k, (t, c)) in parts.into_iter().enumerate() {
-                                    if k > 0 {
-                                        job.append(" · ", 0.0, small(ui::MUTED));
-                                    }
-                                    job.append(&t, 0.0, small(c));
-                                }
-                                ui.add(egui::Label::new(job).truncate());
-                            });
+                                job.append(&t, 0.0, small(c));
+                            }
+                            let line = ui
+                                .new_child(
+                                    egui::UiBuilder::new()
+                                        .max_rect(small_line)
+                                        .layout(egui::Layout::left_to_right(egui::Align::Min)),
+                                )
+                                .add(
+                                    egui::Label::new(job)
+                                        .truncate()
+                                        .show_tooltip_when_elided(false),
+                                );
+                            if !tooltip.is_empty() {
+                                line.on_hover_text(tooltip.join("\n"));
+                            }
                         }
                     });
             });
@@ -2317,7 +2494,7 @@ impl App {
             self.notice = None;
         }
         if clear {
-            self.clear_all();
+            self.request_clear();
         }
         if subs {
             self.view = View::Subs;
@@ -2524,9 +2701,41 @@ impl App {
     }
 }
 
-/// Uno stato che chiede di guardare la riga: tutto tranne "pronto" e "invariato".
+/// Da rivedere: tutto ciò che non si può applicare così com'è. I file in attesa dei dati online non lo sono:
+/// si sistemano da soli appena la ricerca risponde.
 fn needs_review(s: &Status) -> bool {
-    !matches!(s, Status::Ok | Status::Unchanged)
+    !matches!(s, Status::Ok | Status::Unchanged | Status::Waiting)
+}
+
+/// Il nome di un file il cui titolo si sta ancora cercando online viene dal solo nome del file e cambierà:
+/// il file è in attesa, non pronto. Se la ricerca è fallita resta da rivedere, invece di passare in silenzio
+/// con i dati del nome. I file corretti a mano non dipendono dalla ricerca.
+fn mark_online_state(
+    plan: &mut [PlanItem],
+    mask: Option<&Mask>,
+    groups: &[Group],
+    overrides: &HashMap<PathBuf, MediaInfo>,
+) {
+    for item in plan.iter_mut() {
+        if overrides.contains_key(&item.source) {
+            continue;
+        }
+        let Some(group) = info_from_name(mask, &item.source)
+            .and_then(|info| metadata::group_key(&info))
+            .and_then(|key| groups.iter().find(|g| g.spec.key == key))
+        else {
+            continue;
+        };
+        match &group.state {
+            GroupState::Loading => item.status = Status::Waiting,
+            GroupState::Failed(e) if item.status == Status::Ok => {
+                item.status = Status::NoOnlineData {
+                    setup: matches!(e, Error::TmdbKeyMissing | Error::TmdbKeyInvalid),
+                };
+            }
+            _ => {}
+        }
+    }
 }
 
 fn file_name(p: &Path) -> String {
@@ -2689,6 +2898,7 @@ impl eframe::App for App {
             self.options_area(&ctx);
         }
         self.edit_modal(&ctx);
+        self.clear_modal(&ctx);
         // L'annulla dice da quanto tempo è stata fatta l'operazione: lo si aggiorna ogni tanto.
         if !self.history.batches.is_empty() {
             ctx.request_repaint_after(Duration::from_secs(30));
@@ -2756,5 +2966,58 @@ mod tests {
         assert!(needs_review(&Status::Duplicate));
         assert!(needs_review(&Status::NoMatch));
         assert!(needs_review(&Status::Missing(vec!["t".into()])));
+        assert!(!needs_review(&Status::Waiting), "si sistema da solo");
+        assert!(needs_review(&Status::NoOnlineData { setup: false }));
+    }
+
+    #[test]
+    fn senza_i_dati_online_un_file_non_e_pronto() {
+        let path = PathBuf::from("/tmp/Twin.Peaks.S02E07.mkv");
+        let info = info_from_name(None, &path).expect("nome riconosciuto");
+        let spec = metadata::group_files([&info]).remove(0);
+        let item = |status: Status| PlanItem {
+            source: path.clone(),
+            target: None,
+            status,
+        };
+        let group = |state: GroupState| Group {
+            spec: spec.clone(),
+            candidates: Vec::new(),
+            selected: 0,
+            episodes: Vec::new(),
+            state,
+            generation: 0,
+        };
+        let run = |state: GroupState, status: Status, fixed: &HashMap<PathBuf, MediaInfo>| {
+            let mut plan = vec![item(status)];
+            mark_online_state(&mut plan, None, &[group(state)], fixed);
+            plan.remove(0).status
+        };
+        let none = HashMap::new();
+        assert_eq!(run(GroupState::Loading, Status::Ok, &none), Status::Waiting);
+        assert_eq!(run(GroupState::Ready, Status::Ok, &none), Status::Ok);
+        assert_eq!(
+            run(GroupState::Failed(Error::NoResults), Status::Ok, &none),
+            Status::NoOnlineData { setup: false }
+        );
+        assert_eq!(
+            run(GroupState::Failed(Error::TmdbKeyMissing), Status::Ok, &none),
+            Status::NoOnlineData { setup: true }
+        );
+        assert_eq!(
+            run(
+                GroupState::Failed(Error::NoResults),
+                Status::Duplicate,
+                &none
+            ),
+            Status::Duplicate,
+            "un problema più preciso resta"
+        );
+        let fixed = HashMap::from([(path.clone(), info.clone())]);
+        assert_eq!(
+            run(GroupState::Loading, Status::Ok, &fixed),
+            Status::Ok,
+            "i dati corretti a mano non aspettano la ricerca"
+        );
     }
 }
