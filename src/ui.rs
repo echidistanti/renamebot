@@ -565,22 +565,13 @@ fn clapper(p: &Painter, c: Pos2, w: f32, ink: Color32, gap: Color32) {
     let u = w / 480.0;
     let at = |x: f32, y: f32| c + vec2(x - 256.0, y - 256.0) * u;
     let r = CornerRadius::same((28.0 * u).round() as u8);
-    p.rect_filled(
-        Rect::from_min_max(at(88.0, 256.0), at(424.0, 432.0)),
-        r,
-        ink,
-    );
+    p.rect_filled(Rect::from_min_max(at(88.0, 256.0), at(424.0, 432.0)), r, ink);
     let (s, k) = 16f32.to_radians().sin_cos();
     let hinge = at(88.0, 236.0);
     let pt = |along: f32, up: f32| hinge + vec2(along * k - up * s, -along * s - up * k) * u;
     let bar = vec![pt(0.0, 0.0), pt(336.0, 0.0), pt(336.0, 72.0), pt(0.0, 72.0)];
     p.add(Shape::convex_polygon(bar, ink, Stroke::NONE));
-    let stripe = vec![
-        pt(138.0, 0.0),
-        pt(198.0, 0.0),
-        pt(234.0, 72.0),
-        pt(174.0, 72.0),
-    ];
+    let stripe = vec![pt(138.0, 0.0), pt(198.0, 0.0), pt(234.0, 72.0), pt(174.0, 72.0)];
     p.add(Shape::convex_polygon(stripe, gap, Stroke::NONE));
 }
 
