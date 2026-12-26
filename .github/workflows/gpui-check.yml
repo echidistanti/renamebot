@@ -10,35 +10,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: gpui-check-${{ github.sha }}
+  group: gpui-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # La finestra di prima, da main, fotografata con lo stesso script.
-  old:
-    runs-on: ubuntu-22.04
+  check:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with:
-          ref: main
-          path: old
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: old
-          shared-key: old
           cache-on-failure: true
-      - name: Librerie di sistema e strumenti
+      - name: Librerie di sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libgl1-mesa-dri \
-            libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6 libx11-xcb1 xvfb xdotool imagemagick
-      - run: cargo build --release
-        working-directory: old
-      - run: bash .github/compare.sh "$PWD/old/target/release/renamebot" "$PWD/shots" old
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: old
-          path: shots/
-          retention-days: 7
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev
+      - run: cargo check --locked --tests
