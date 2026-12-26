@@ -8,6 +8,8 @@ mod options;
 mod preview;
 mod side;
 mod subtitles;
+#[cfg(test)]
+mod tests;
 mod window;
 
 pub use keys::bind as bind_keys;
@@ -268,15 +270,45 @@ enum Pick {
     Dest,
 }
 
-impl App {
-    pub fn new(open: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let history_path = History::default_path();
-        let history = history_path
-            .as_deref()
-            .map(History::load)
-            .unwrap_or_default();
+/// Ciò che resta da un avvio all'altro, con i file in cui sta: senza un percorso non si salva niente.
+#[derive(Default)]
+pub struct Saved {
+    config: Config,
+    config_path: Option<PathBuf>,
+    history: History,
+    history_path: Option<PathBuf>,
+}
+
+impl Saved {
+    /// Impostazioni e registro dell'utente.
+    pub fn load() -> Self {
         let config_path = Config::default_path();
-        let config = config_path.as_deref().map(Config::load).unwrap_or_default();
+        let history_path = History::default_path();
+        Self {
+            config: config_path.as_deref().map(Config::load).unwrap_or_default(),
+            history: history_path
+                .as_deref()
+                .map(History::load)
+                .unwrap_or_default(),
+            config_path,
+            history_path,
+        }
+    }
+}
+
+impl App {
+    pub fn new(
+        saved: Saved,
+        open: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let Saved {
+            config,
+            config_path,
+            history,
+            history_path,
+        } = saved;
         let cache_dir = Cached::<Ureq>::default_dir()
             .unwrap_or_else(|| std::env::temp_dir().join("renamebot-http"));
         let week = Duration::from_secs(7 * 24 * 3600);
@@ -1238,7 +1270,7 @@ fn is_video(p: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod state_tests {
     use super::*;
 
     #[test]

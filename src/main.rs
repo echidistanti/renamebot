@@ -48,7 +48,7 @@ fn main() {
                 {
                     window.resize(size(px(START[0]), px(START[1])));
                 }
-                cx.new(|cx| app::App::new(open, window, cx))
+                cx.new(|cx| app::App::new(app::Saved::load(), open, window, cx))
             });
             cx.spawn(async move |cx| {
                 if let Err(e) = window.await {

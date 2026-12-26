@@ -34,7 +34,7 @@ jobs:
         run: packaging/linux/build-appimage.sh "0.0.0-ci" target/release/renamebot dist
       - name: Avvio dell'AppImage
         if: runner.os == 'Linux'
-        # Su uno schermo virtuale: dopo 15 secondi il programma è ancora acceso e la sua finestra c'è.
+        # Su uno schermo virtuale: dopo 15 secondi il programma è ancora acceso e la sua finestra è disegnata.
         run: |
           export DISPLAY=:99 APPIMAGE_EXTRACT_AND_RUN=1
           Xvfb "$DISPLAY" -screen 0 1240x820x24 -nolisten tcp &
@@ -42,9 +42,9 @@ jobs:
           dist/RenameBot-0.0.0-ci-x86_64.AppImage &
           pid=$!
           sleep 15
-          import -window root "$RUNNER_TEMP/window.png" || true
           kill -0 "$pid"
-          xdotool search --name '^RenameBot$'
+          import -window "$(xdotool search --name '^RenameBot$' | tail -1)" "$RUNNER_TEMP/window.png"
+          test "$(identify -format %k "$RUNNER_TEMP/window.png")" -gt 20
           kill "$pid"
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'

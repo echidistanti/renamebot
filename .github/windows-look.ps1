@@ -8,6 +8,9 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   public struct R { public int L, T, Rt, B; }
 }
 '@
@@ -49,7 +52,12 @@ Open '{"online":false}'
 Shot "empty-it"
 Open '{"ui_lang":"en","online":false}' ($names | ForEach-Object { "$films\$_" })
 Shot "films"
-Click 500 15 "right"
+"in primo piano: $([W]::GetForegroundWindow() -eq $script:h)" | Tee-Object -Append "$out\sizes.txt"
+Click 500 24 "right"
+Start-Sleep 1
+$m = [W]::FindWindow("#32768", $null); $r = New-Object W+R; [W]::GetWindowRect($m, [ref]$r) | Out-Null
+"menu: $m, visibile $([W]::IsWindowVisible($m)), $($r.L),$($r.T) $($r.Rt - $r.L)x$($r.B - $r.T)" |
+    Tee-Object -Append "$out\sizes.txt"
 Shot "title-menu"
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
 [System.Windows.Forms.SendKeys]::SendWait("^,"); Start-Sleep 1
