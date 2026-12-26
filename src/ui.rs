@@ -17,8 +17,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     Action, Anchor, AnyElement, AnyView, App, Bounds, Canvas, ClickEvent, DispatchPhase, Div,
     ElementId, Entity, FocusHandle, Global, HighlightStyle, Hitbox, HitboxBehavior, KeyDownEvent,
-    MouseMoveEvent, Pixels, Point, Role, ScrollHandle, SharedString, Stateful, TextRun, Toggled,
-    Window, anchored, canvas, div, fill, font, linear_color_stop, linear_gradient, point, px, size,
+    MouseMoveEvent, Pixels, Point, Role, ScrollHandle, SharedString, Stateful, TestSupportExt as _,
+    TextRun, Toggled, Window, anchored, canvas, div, fill, font, linear_color_stop,
+    linear_gradient, point, px, size,
 };
 use renamebot::i18n::{Lang, tr};
 use std::borrow::Cow;
@@ -189,7 +190,8 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
 }
 
 /// Chiude un controllo da premere: il gesto e il suggerimento se è attivo, spento per i lettori di schermo se non lo è.
-/// L'elenco in cui sta scorre fino a lui quando il fuoco ci arriva con la tastiera.
+/// L'elenco in cui sta scorre fino a lui quando il fuoco ci arriva con la tastiera. `test_support` fa effetto solo nei
+/// test, che trovano il controllo per nome.
 pub fn press(
     el: Stateful<Div>,
     enabled: bool,
@@ -202,7 +204,7 @@ pub fn press(
     } else {
         el
     };
-    el.a11y_disabled(!enabled).into_any_element()
+    el.test_support().a11y_disabled(!enabled).into_any_element()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1119,6 +1121,7 @@ pub fn combo(
                         .right(px(-1.0))
                         .bottom(px(-1.0)),
                 )
+                .test_support()
                 .a11y_disabled(false)
                 .into_any_element()
         })

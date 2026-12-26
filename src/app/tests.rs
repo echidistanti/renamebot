@@ -8,7 +8,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{
     AnyWindowHandle, ClipboardItem, ElementId, Entity, Modifiers, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PlatformInput, Role, TestAppContext, Window, px, size,
+    MouseMoveEvent, MouseUpEvent, PlatformInput, Role, TestAppContext, VisualTestContext, Window,
+    px, size,
 };
 use renamebot::config::Config;
 use renamebot::i18n::{Lang, files_word, tr};
@@ -54,6 +55,7 @@ impl<'a> Stage<'a> {
             app = Some(view.clone());
             Root::new(view, window, cx)
         });
+        VisualTestContext::from_window(window.into(), cx).simulate_accessibility_activation();
         let mut stage = Self {
             cx,
             window: window.into(),
@@ -163,22 +165,23 @@ impl<'a> Stage<'a> {
         all.into_iter().map(|(_, name)| name).collect()
     }
 
-    /// Preme Tab finché il fuoco non è sul controllo con questo nome.
-    fn tab_to(&mut self, name: &str) -> ElementSnapshot {
+    /// Il nome del controllo che ha il fuoco, com'è nell'albero che riceve un lettore di schermo.
+    fn focused(&mut self) -> String {
+        let tree = self.window(|window, _| window.debug_a11y_tree_json());
+        let tree: serde_json::Value = serde_json::from_str(&tree.unwrap_or_default()).unwrap();
+        let node = tree["gpui_focus"].as_str().unwrap_or_default();
+        let name = tree["nodes"][node]["aria"]["label"].as_str();
+        name.unwrap_or_default().to_owned()
+    }
+
+    /// Preme Tab finché il fuoco non è sul controllo con questo nome, e dice da quali è passato.
+    fn tab_to(&mut self, name: &str) -> Vec<String> {
         let mut met = Vec::new();
         for _ in 0..60 {
             self.press("tab");
-            let here = self.window(|window, _| {
-                window
-                    .elements()
-                    .into_iter()
-                    .find(|e| is_control(e) && e.try_focused() == Ok(Some(true)))
-            });
-            if let Some(here) = here {
-                if here.label() == Some(name) {
-                    return here;
-                }
-                met.push(here.label().unwrap_or_default().to_owned());
+            met.push(self.focused());
+            if met.last().is_some_and(|here| here == name) {
+                return met;
             }
         }
         panic!("la Tab non arriva a «{name}», solo a {met:?}");
@@ -269,29 +272,32 @@ fn i_controlli_hanno_un_nome_nella_lingua_della_finestra(
 }
 
 #[gpui_kit::test]
-fn la_tab_segue_la_lettura_dall_alto_in_basso(cx: &mut TestAppContext) {
+fn la_tab_segue_l_ordine_di_lettura(cx: &mut TestAppContext) {
     let l = Lang::En;
     let mut stage = Stage::new(cx, l, &FILMS);
-    let mut top = 0.0;
+    let met = stage.tab_to("Rename 1 file");
+    let mut from = 0;
     for name in [
         "add_files",
+        "add_folder",
         "options",
         "tab_rename",
+        "tab_subs",
         "clear",
         "online",
+        "mask_section",
+        "preset_save_as",
+        "fmt_custom",
+        "act_move",
         "act_copy",
+        "sidecars",
         "edit",
+        "remove",
     ]
     .map(|key| tr(l, key))
-    .into_iter()
-    .chain(["Rename 1 file"])
     {
-        let y = f32::from(stage.tab_to(name).bounds().center().y);
-        assert!(
-            y >= top - 1.0 || name == tr(l, "edit"),
-            "«{name}» è più in alto di ciò che lo precede"
-        );
-        top = y;
+        let at = met[from..].iter().position(|here| here == name);
+        from += at.unwrap_or_else(|| panic!("«{name}» non è al suo posto in {met:?}")) + 1;
     }
 }
 
