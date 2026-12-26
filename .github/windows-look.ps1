@@ -45,21 +45,32 @@ function Open($json, [string[]]$files) {
 function Click($x, $y, $button = "left") {
     [W]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300
     $d, $u = if ($button -eq "right") { 8, 16 } else { 2, 4 }
-    [W]::mouse_event($d, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event($u, 0, 0, 0, [UIntPtr]::Zero)
+    [W]::mouse_event($d, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
+    [W]::mouse_event($u, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep 1
 }
 Open '{"online":false}'
 Shot "empty-it"
 Open '{"ui_lang":"en","online":false}' ($names | ForEach-Object { "$films\$_" })
 Shot "films"
-"in primo piano: $([W]::GetForegroundWindow() -eq $script:h)" | Tee-Object -Append "$out\sizes.txt"
+function Menu($name) {
+    Start-Sleep 1
+    $m = [W]::FindWindow("#32768", $null); $r = New-Object W+R; [W]::GetWindowRect($m, [ref]$r) | Out-Null
+    "$($name): in primo piano $([W]::GetForegroundWindow() -eq $script:h), menu $m, visibile $([W]::IsWindowVisible($m)), $($r.L),$($r.T) $($r.Rt - $r.L)x$($r.B - $r.T)" |
+        Tee-Object -Append "$out\sizes.txt"
+    Shot $name
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
+}
+Click 145 127
+Shot "subs"
+Click 60 127
+Click 140 288 # la maschera
+Click 200 345 "right"
+Menu "field-menu"
 Click 500 24 "right"
-Start-Sleep 1
-$m = [W]::FindWindow("#32768", $null); $r = New-Object W+R; [W]::GetWindowRect($m, [ref]$r) | Out-Null
-"menu: $m, visibile $([W]::IsWindowVisible($m)), $($r.L),$($r.T) $($r.Rt - $r.L)x$($r.B - $r.T)" |
-    Tee-Object -Append "$out\sizes.txt"
-Shot "title-menu"
-[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
+Menu "title-menu"
+[System.Windows.Forms.SendKeys]::SendWait("% ")
+Menu "alt-space"
 [System.Windows.Forms.SendKeys]::SendWait("^,"); Start-Sleep 1
 Shot "options"
 if ($script:p.HasExited) { throw "RenameBot si è chiuso" }
