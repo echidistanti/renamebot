@@ -257,7 +257,7 @@ No accounts of its own, no telemetry, no update check. RenameBot connects to `ap
 - Anime with absolute episode numbers are not understood; season and episode are. A file holding two episodes (`S01E01E02`) is named after the first.
 - TVmaze titles are in English only.
 - The command line opens files in the window; there is no renaming without the window.
-- On Windows and Linux the window is drawn by RenameBot, title bar included, not by the system (on macOS the system's frame and buttons stay). Double-click the title bar to maximise; right-click it for the window menu of the system. An X11 desktop without a compositor puts its own frame around the window.
+- On Windows and Linux the window is drawn by RenameBot, title bar included, not by the system (on macOS the system's frame and buttons stay). Double-click the title bar to maximise, right-click it for the window menu. An X11 desktop without a compositor puts its own frame around the window.
 
 ## Troubleshooting
 

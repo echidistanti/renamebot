@@ -104,19 +104,22 @@ impl App {
         } else {
             "maximize"
         };
-        // Il menu della finestra col tasto destro: su Windows e Linux lo mostra il sistema, sul Mac non c'è.
+        // Il menu della finestra col tasto destro: su Linux lo mostra il desktop, altrove la libreria non lo apre.
         div()
             .flex_shrink_0()
             .child(bar)
-            .when(cfg!(target_os = "macos"), |s| {
-                s.on_mouse_down(MouseButton::Right, move |e, window, cx| {
-                    NativeMenu::new()
-                        .menu(tr(l, "minimize"), Box::new(keys::Minimize))
-                        .menu(tr(l, size), Box::new(keys::ToggleSize))
-                        .separator()
-                        .menu(tr(l, "close"), Box::new(keys::CloseWindow))
-                        .show(e.position, window, cx);
-                })
+            .when(!cfg!(target_os = "linux"), |s| {
+                // Se nessuno prende la pressione del tasto, Windows tiene per sé il rilascio.
+                s.on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                    .on_mouse_up(MouseButton::Right, move |e, window, cx| {
+                        cx.stop_propagation();
+                        NativeMenu::new()
+                            .menu(tr(l, "minimize"), Box::new(keys::Minimize))
+                            .menu(tr(l, size), Box::new(keys::ToggleSize))
+                            .separator()
+                            .menu(tr(l, "close"), Box::new(keys::CloseWindow))
+                            .show(e.position, window, cx);
+                    })
             })
     }
 

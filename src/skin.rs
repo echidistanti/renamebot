@@ -261,16 +261,6 @@ pub fn title_bar(
                         .child(name),
                 ),
         )
-        .when(cfg!(windows), |bar| {
-            // The library opens the system's window menu when the right button is let go, but Windows keeps that for itself
-            // unless the press was taken here.
-            bar.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation()),
-            )
-        })
         .when(ours, |bar| {
             let (size_icon, size_label) = if maximized {
                 (Caption::Restore, labels.restore)
