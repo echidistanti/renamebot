@@ -7,7 +7,7 @@ on:
 
 jobs:
   shots:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -15,8 +15,8 @@ jobs:
       - name: Librerie di sistema e strumenti
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libgl1-mesa-dri \
-            libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6 libx11-xcb1 xvfb xdotool imagemagick
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev \
+            libegl1 libgl1-mesa-dri mesa-vulkan-drivers xvfb xfwm4 dbus-x11 xdotool imagemagick
       - run: cargo build --release
       - run: bash .github/screenshots.sh
       - uses: actions/upload-artifact@v4

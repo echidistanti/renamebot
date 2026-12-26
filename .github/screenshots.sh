@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
-# Rifà gli screenshot del README: RenameBot su un server X virtuale grande quanto la sua finestra (1180×760),
-# con file finti, e clic e tasti dati da xdotool. Le coordinate valgono per quella misura e per questa disposizione.
+# Rifà gli screenshot del README: RenameBot su un server X virtuale, con file finti, e clic e tasti dati da xdotool.
+# Le coordinate valgono per la finestra della misura di partenza (1180×760) e per questa disposizione.
 set -euo pipefail
 bin="$PWD/target/release/renamebot"
 out="$PWD/shots"
 conf="$HOME/.local/share/RenameBot"
 mkdir -p "$out" "$conf"
 
-Xvfb :99 -screen 0 1180x760x24 -nolisten tcp &
+# Con un window manager che compone le finestre la cornice è quella di RenameBot, con attorno la sua ombra: 20 px, che
+# qui si tolgono.
+edge=20
+Xvfb :99 -screen 0 1400x1000x24 -nolisten tcp &
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
 sleep 2
+dbus-launch xfwm4 --compositor=on --vblank=off &
+sleep 3
 
 # Prima di ogni scatto il puntatore va in un punto vuoto dell'anteprima, così niente resta evidenziato.
-shot() { xdotool mousemove 700 660; sleep "${2:-1.5}"; import -window root "$out/$1.png"; }
-click() { xdotool mousemove "$1" "$2" sleep 0.3 click 1; }
+shot() {
+    xdotool mousemove 720 680
+    sleep "${2:-1.5}"
+    import -window root -crop "1180x760+$edge+$edge" +repage "$out/$1.png"
+}
+click() { xdotool mousemove $(($1 + edge)) $(($2 + edge)) sleep 0.3 click 1; }
 # Sostituisce il testo del campo che ha il fuoco.
-typing() { xdotool key ctrl+a; xdotool type --delay 40 "$1"; }
+typing() { ctrl a; xdotool type --delay 40 "$1"; }
+# Ctrl tenuto a parte: con "key ctrl+a" i tasti arrivano tutti insieme e la finestra può non vederlo.
+ctrl() { xdotool keydown ctrl sleep 0.2 key "$1" sleep 0.2 keyup ctrl; sleep 0.5; }
 # $1: dati online (true o false); poi i file da aprire.
 open_app() {
     pkill -x renamebot && sleep 1 || true
@@ -24,8 +35,8 @@ open_app() {
     "$bin" "$@" &
     sleep 25
     pgrep -x renamebot > /dev/null || { echo "RenameBot non è partito" >&2; exit 1; }
-    # Senza un window manager nessuno dà il fuoco alla finestra, e i tasti non arriverebbero.
-    xdotool search --sync --name '^RenameBot$' windowfocus --sync
+    xdotool search --sync --name '^RenameBot$' windowmove 0 0 windowfocus
+    sleep 1
 }
 
 # Serie, con i titoli degli episodi da TVmaze.
@@ -51,9 +62,7 @@ names=(Blade.Runner.1982.Final.Cut.mkv Il.Sorpasso.1962.ITA.mkv "Solaris (1972).
     Stalker.1979.1080p.mkv Stalker.1979.mkv "documentary no info.mp4" Twin.Peaks.S02E07.mkv)
 for f in "${names[@]}"; do touch "$films/$f"; done
 open_app false "${names[@]/#/$films/}"
-# Options con la sua scorciatoia, Ctrl tenuto a parte: con "key ctrl+comma" i tasti arrivano tutti insieme e
-# la finestra non la vede.
-xdotool keydown ctrl sleep 0.2 key comma sleep 0.2 keyup ctrl
+ctrl comma # Options
 shot options
 xdotool key Escape
 sleep 1

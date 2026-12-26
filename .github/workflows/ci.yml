@@ -6,6 +6,7 @@ on:
   pull_request:
 
 jobs:
+  # Clippy e test, poi l'AppImage e l'exe fatti come in una release: restano per una settimana, da provare.
   test:
     strategy:
       fail-fast: false
@@ -20,9 +21,50 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Librerie di sistema (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+        # Le prime tre per compilare, zsync per impacchettare, il resto per avviare la finestra senza schermo.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev zsync \
+            xvfb xdotool imagemagick libegl1 libgl1-mesa-dri mesa-vulkan-drivers
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      - run: cargo build --release
+      - name: AppImage
+        if: runner.os == 'Linux'
+        run: packaging/linux/build-appimage.sh "0.0.0-ci" target/release/renamebot dist
+      - name: Avvio dell'AppImage
+        if: runner.os == 'Linux'
+        # Su uno schermo virtuale: dopo 15 secondi il programma è ancora acceso e la sua finestra c'è.
+        run: |
+          export DISPLAY=:99 APPIMAGE_EXTRACT_AND_RUN=1
+          Xvfb "$DISPLAY" -screen 0 1240x820x24 -nolisten tcp &
+          sleep 2
+          dist/RenameBot-0.0.0-ci-x86_64.AppImage &
+          pid=$!
+          sleep 15
+          import -window root "$RUNNER_TEMP/window.png" || true
+          kill -0 "$pid"
+          xdotool search --name '^RenameBot$'
+          kill "$pid"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: renamebot-linux-x86_64-appimage
+          path: dist/*.AppImage
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: linux-screenshot
+          path: ${{ runner.temp }}/window.png
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: renamebot-windows-x64
+          path: target/release/renamebot.exe
+          retention-days: 7
 
   # Apple Silicon: clippy e test, poi l'app impacchettata e avviata; restano per una settimana lo zip, da provare, e
   # una schermata della finestra.

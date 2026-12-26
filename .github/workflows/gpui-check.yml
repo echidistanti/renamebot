@@ -60,3 +60,22 @@ jobs:
           name: look
           path: shots/
           retention-days: 7
+
+  # La finestra su Windows, fotografata: vuota, con dei file, col menu della barra del titolo.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: cargo build --locked
+      - run: .github/windows-look.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: shots/
+          retention-days: 7
