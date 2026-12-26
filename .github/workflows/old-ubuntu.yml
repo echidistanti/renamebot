@@ -1,0 +1,56 @@
+name: Old Ubuntu
+
+# Temporary: why the window stays black on the virtual display of Ubuntu 22.04.
+on:
+  push:
+    branches: [gpui]
+    paths: [.github/workflows/old-ubuntu.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  black:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh run download 51993252400 --repo "$GITHUB_REPOSITORY" --name renamebot-linux-x86_64-appimage --dir .
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool imagemagick libegl1 libgl1-mesa-dri mesa-vulkan-drivers mesa-utils vulkan-tools libxkbcommon-x11-0 xcompmgr
+          chmod +x *.AppImage; ./*.AppImage --appimage-extract > /dev/null
+          dpkg -l | grep -E 'mesa-vulkan|libgl1-mesa-dri|libxkbcommon' | awk '{print $2,$3}'
+      - run: |
+          mkdir shots
+          try() { # name, display depth, environment...
+            local name="$1" depth="$2"; shift 2
+            Xvfb :9 -screen 0 "1240x820x$depth" -nolisten tcp & x=$!
+            sleep 2
+            env DISPLAY=:9 RUST_BACKTRACE=1 "$@" squashfs-root/usr/bin/renamebot > "shots/$name.txt" 2>&1 & p=$!
+            for t in 8 20; do
+              sleep $((t == 8 ? 8 : 12))
+              DISPLAY=:9 import -window root "shots/$name-root-$t.png"
+              w=$(DISPLAY=:9 xdotool search --name '^RenameBot$' | tail -1)
+              DISPLAY=:9 import -window "$w" "shots/$name-window-$t.png"
+              echo "$name after $t s: root $(identify -format %k "shots/$name-root-$t.png") colours, window $(identify -format %k "shots/$name-window-$t.png")"
+            done
+            DISPLAY=:9 xwininfo -id "$w" 2>/dev/null | grep -E 'Depth|Map' || true
+            kill $p $x; sleep 1
+          }
+          try plain 24 A=1
+          try novulkan 24 VK_DRIVER_FILES=/none VK_ICD_FILENAMES=/none
+          try softgl 24 VK_DRIVER_FILES=/none VK_ICD_FILENAMES=/none LIBGL_ALWAYS_SOFTWARE=1
+          DISPLAY=:9 vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo' || true
+          tail -n 15 shots/*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: black-${{ matrix.os }}
+          path: shots/
+          retention-days: 3
