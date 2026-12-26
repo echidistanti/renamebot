@@ -179,8 +179,7 @@ impl App {
             .child(ui::space(6.0))
             .child(fine(tr(l, "about_tvmaze")));
 
-        let panel = card
-            .id("options-panel")
+        let panel = Self::take_files(card.id("options-panel"), cx)
             .flex_shrink_0()
             .occlude()
             .shadow(vec![

@@ -6,7 +6,7 @@ use crate::{brand, skin};
 use gpui_kit::component::{h_flex, native_menu::NativeMenu, v_flex, window_paddings};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Decorations, Div, MouseButton, SharedString, Window, canvas, div,
+    AnyElement, Context, Decorations, Div, MouseButton, SharedString, Stateful, Window, canvas, div,
 };
 use renamebot::i18n::{Lang, files_word, tr};
 use renamebot::ops::Action;
@@ -51,8 +51,15 @@ impl Render for App {
             .children(self.edit_modal(cx))
             .children(self.clear_modal(cx))
             .children(ui::field_menu(self.lang(), window, cx));
+        Self::take_files(root, cx)
+    }
+}
+
+impl App {
+    /// Aggiunge i file e le cartelle lasciati su `el`. Vale per la finestra e per i riquadri che le stanno sopra.
+    pub(super) fn take_files(el: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         let app = cx.entity().downgrade();
-        skin::drop_zone(root, move |files, _, cx| {
+        skin::drop_zone(el, move |files, _, cx| {
             app.update(cx, |app, cx| {
                 // Come i pulsanti per aggiungere, finché c'è un lavoro in corso il trascinamento non fa niente.
                 if app.busy.is_none() {
@@ -63,9 +70,7 @@ impl Render for App {
             .ok();
         })
     }
-}
 
-impl App {
     /// Quanto è larga la finestra come la si vede, a zoom 100%: senza l'ombra e il bordo che su Linux le stanno attorno.
     pub(super) fn width(&self, window: &Window) -> f32 {
         let shadow = window_paddings(window);

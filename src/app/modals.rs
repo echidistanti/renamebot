@@ -23,8 +23,7 @@ impl App {
         dismiss: fn(&mut App),
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .id((id, 0usize))
+        Self::take_files(div().id((id, 0usize)), cx)
             .absolute()
             .inset_0()
             .occlude()
