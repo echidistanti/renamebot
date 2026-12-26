@@ -93,6 +93,7 @@ impl App {
             && !self.show_options
             && !self.confirm_clear
             && !self.typing(window, cx)
+            && !ui::field_menu_open(cx)
     }
 
     pub(super) fn on_add_files(&mut self, _: &AddFiles, _: &mut Window, cx: &mut Context<Self>) {

@@ -36,9 +36,8 @@ pub fn write_atomic(path: &Path, data: &[u8], private: bool) -> io::Result<()> {
     result
 }
 
-/// I file nominati in un testo incollato, che con Ctrl+V sostituisce il trascinamento dove non
-/// arriva: uno per riga, con o senza virgolette ("Copia come percorso" di Windows) o come
-/// indirizzi file:// (quello che copiano i file manager su Linux).
+/// I file nominati in un testo incollato con Ctrl+V: uno per riga, con o senza virgolette ("Copia
+/// come percorso" di Windows) o come indirizzi file:// (quello che copiano i file manager su Linux).
 pub fn pasted_paths(text: &str) -> Vec<PathBuf> {
     text.lines()
         .map(|l| l.trim().trim_matches('"').trim())

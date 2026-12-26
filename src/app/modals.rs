@@ -35,12 +35,9 @@ impl App {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |app, _, window, cx| {
-                    // Con il menu di un campo aperto il primo clic chiude solo quello.
-                    if app.focus.contains_focused(window, cx) {
-                        dismiss(app);
-                        app.release_focus(window, cx);
-                        cx.notify();
-                    }
+                    dismiss(app);
+                    app.release_focus(window, cx);
+                    cx.notify();
                 }),
             )
             .child(
@@ -157,10 +154,16 @@ impl App {
             .map(|((key, width), input)| {
                 form_row(
                     muted(tr(l, key)),
-                    ui::field(input, tr(l, key), l, false).w(u(*width)),
+                    ui::field(input, tr(l, key), false).w(u(*width)),
                 )
             });
+        // L'altezza con il nome che ne risulterà: resta la stessa quando al suo posto c'è un errore.
+        let lines: f32 = [15.5, 13.0, 12.0, 13.0]
+            .into_iter()
+            .map(ui::row_height)
+            .sum();
         let panel = ui::floating(540.0)
+            .min_h(u(lines + 370.0))
             .key_context(keys::EDIT)
             .on_action(cx.listener(Self::on_apply_edit))
             .child(ui::heading(tr(l, "edit_title")))
@@ -202,6 +205,7 @@ impl App {
             .child(
                 // Letti da sinistra: Ripristina, Annulla, Applica.
                 buttons()
+                    .flex_grow(1.0)
                     .when(self.overrides.contains_key(&path), |s| {
                         s.child(ui::press(
                             ui::button("reset", tr(l, "reset"), Kind::Ghost, true),

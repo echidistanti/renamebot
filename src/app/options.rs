@@ -3,14 +3,12 @@
 
 use super::App;
 use super::side::chosen;
-use crate::skin::SHADOW;
 use crate::ui::{self, Entry, MUTED, STRONG, muted, u};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{GlobalState, h_flex, v_flex, window_paddings};
+use gpui_kit::component::{GlobalState, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, AnyElement, BoxShadow, Context, Div, Entity, MouseDownEvent, Window, anchored, black,
-    div, point, px,
+    AnyElement, BoxShadow, Context, Div, Entity, MouseDownEvent, Window, black, div, px,
 };
 use renamebot::config::Provider;
 use renamebot::i18n::{Lang, tr};
@@ -54,7 +52,7 @@ impl App {
         let key = |state: &Entity<InputState>, label: &'static str, secret: bool| {
             form_row(
                 muted(tr(l, label)),
-                ui::field(state, tr(l, label), l, secret).w(u(300.0)),
+                ui::field(state, tr(l, label), secret).w(u(300.0)),
             )
         };
         let meta = [("it", "Italiano"), ("en", "English")];
@@ -143,7 +141,7 @@ impl App {
                         v_flex()
                             .gap(u(6.0))
                             .child(
-                                ui::field(&self.inputs.tmdb_key, tr(l, "tmdb_key"), l, true)
+                                ui::field(&self.inputs.tmdb_key, tr(l, "tmdb_key"), true)
                                     .w(u(300.0)),
                             )
                             .child(fine(tr(l, "tmdb_help"))),
@@ -181,35 +179,30 @@ impl App {
             .child(ui::space(6.0))
             .child(fine(tr(l, "about_tvmaze")));
 
-        let shadow = window_paddings(window);
-        let border = if SHADOW > 0.0 { px(1.0) } else { px(0.0) };
-        let k = self.zoom;
-        // Sotto il pulsante Options, ma sempre tutto dentro la finestra.
-        let corner = point(
-            window.viewport_size().width - shadow.right - border - px(16.0 * k),
-            shadow.top + border + px((34.0 + 62.0) * k),
-        );
         let panel = card
             .id("options-panel")
+            .flex_shrink_0()
             .occlude()
             .shadow(vec![
                 BoxShadow::new(px(0.0), px(6.0), black().opacity(0.5)).blur_radius(px(24.0)),
             ])
-            .on_mouse_down_out(cx.listener(|app, e: &MouseDownEvent, window, cx| {
-                // Non quando il clic sceglie una voce da un menu aperto, che sta sopra il pannello, né quando è sul
-                // pulsante Options: quello apre o chiude da sé, e contandolo anche qui il pannello si riaprirebbe.
-                let menu = GlobalState::is_in_deferred_context(cx)
-                    || !app.focus.contains_focused(window, cx);
+            .on_mouse_down_out(cx.listener(|app, e: &MouseDownEvent, _, cx| {
+                // Non quando il clic riguarda un menu aperto, che sta sopra il pannello, né quando è sul pulsante
+                // Options: quello apre o chiude da sé, e contandolo anche qui il pannello si riaprirebbe.
+                let menu = GlobalState::is_in_deferred_context(cx);
                 if !menu && !app.options_button.get().contains(&e.position) {
                     app.close_options();
                     cx.notify();
                 }
             }));
+        // Sotto il pulsante Options; se la finestra è bassa sale quanto basta a starci tutto.
         Some(
-            anchored()
-                .anchor(Anchor::TopRight)
-                .position(corner)
-                .snap_to_window_with_margin(shadow)
+            v_flex()
+                .absolute()
+                .inset_0()
+                .items_end()
+                .pr(u(16.0))
+                .child(div().min_h_0().flex_shrink(1.0).h(u(34.0 + 62.0)))
                 .child(panel)
                 .into_any_element(),
         )

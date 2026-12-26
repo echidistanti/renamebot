@@ -78,6 +78,7 @@ pos 200 600; xdotool click 5 click 5 click 5 click 5; calm; shot placeholders-en
 open_app "{$en,\"online\":false}" "${paths[@]}"
 click 1123 62; calm; shot options
 click 900 172; sleep 0.5; shot options-lang; xdotool key Escape; sleep 0.5
+[ "$kind" = new ] && { click 900 332 3; sleep 0.5; shot secret-menu; xdotool key Escape; sleep 0.5; shot secret-menu-closed; }
 open_app "{$en,\"online\":false}" "${paths[@]}"
 click 1090 561; click 657 270; typing "Grizzly Man"; click 532 310; typing "2005"; calm; shot edit
 click 657 270 3; sleep 0.5; shot field-menu; xdotool key Escape Escape; sleep 0.5

@@ -49,7 +49,8 @@ impl Render for App {
             })
             .children(self.options_panel(window, cx))
             .children(self.edit_modal(cx))
-            .children(self.clear_modal(cx));
+            .children(self.clear_modal(cx))
+            .children(ui::field_menu(self.lang(), window, cx));
         let app = cx.entity().downgrade();
         skin::drop_zone(root, move |files, _, cx| {
             app.update(cx, |app, cx| {

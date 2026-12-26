@@ -527,9 +527,11 @@ mod tests {
         assert!(String::from_utf8(bytes).unwrap().contains("Ciao"));
         assert_eq!(name, "Show.it.SRT");
         let calls = http.calls.lock().unwrap();
+        // L'ordine dei campi non conta, e cambia con le funzioni di serde_json accese da altre librerie.
+        let body: serde_json::Value = serde_json::from_str(calls[0].3.as_deref().unwrap()).unwrap();
         assert_eq!(
-            calls[0].3.as_deref(),
-            Some(r#"{"password":"pw","username":"mario"}"#)
+            body,
+            serde_json::json!({"username": "mario", "password": "pw"})
         );
         assert!(
             calls[1]

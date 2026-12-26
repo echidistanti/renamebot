@@ -17,6 +17,26 @@ const SIDE: f32 = 360.0;
 /// Margine e contorno di una card, sui due lati.
 pub(super) const CARD_EDGES: f32 = 30.0;
 
+/// Il rientro di ciò che sta in una sezione aperta.
+const INDENT: f32 = 18.0;
+
+/// Cosa si può scrivere in un formato: il codice e la sua spiegazione.
+const PLACEHOLDERS: [(&str, &str); 11] = [
+    ("{n}", "ph_n"),
+    ("{y}", "ph_y"),
+    ("{s} {e}", "ph_se"),
+    ("{s00} {e00}", "ph_se00"),
+    ("{s00e00}", "ph_s00e00"),
+    ("{sxe}", "ph_sxe"),
+    ("{t}", "ph_t"),
+    ("/", "ph_slash"),
+    ("|upper |lower |title", "ph_case"),
+    ("|default:testo", "ph_default"),
+    ("|prefix:… |suffix:…", "ph_affix"),
+];
+/// Lo spazio fra il codice e la spiegazione.
+const PH_GAP: f32 = 12.0;
+
 /// Riporta alla finestra la voce scelta in un menu o in un gruppo di scelte.
 pub(super) fn chosen<F>(
     app: WeakEntity<App>,
@@ -51,13 +71,16 @@ impl App {
         let room = self.width(window) - 32.0;
         if room >= 900.0 {
             const GAP: f32 = 12.0;
-            // La colonna si allarga solo se i pulsanti dei preset, nella lingua scelta, non ci stanno.
-            let side = (self.preset_row_width(GAP, window, cx) + CARD_EDGES).max(SIDE);
+            // La colonna si allarga solo se i pulsanti dei preset, nella lingua scelta, o i segnaposto aperti non ci
+            // stanno.
+            let side = (self.preset_row_width(GAP, window, cx) + CARD_EDGES)
+                .max(self.placeholders_width(window, cx))
+                .max(SIDE);
             let cards = v_flex()
                 .w_full()
                 .gap(u(18.0))
                 .child(self.recognition_card(GAP, window, cx).w(u(SIDE)))
-                .child(self.format_card(GAP, window, cx))
+                .child(self.format_card(GAP, SIDE, window, cx))
                 .child(self.dest_card(GAP, side, window, cx));
             let preview = self.preview_card(room - side - GAP, GAP, window, cx);
             h_flex()
@@ -78,7 +101,7 @@ impl App {
                                 .track_scroll(&self.side_scroll)
                                 .child(cards),
                         )
-                        .children(ui::fades(&self.side_scroll, ui::BG))
+                        .child(ui::edges(&self.side_scroll, ui::BG))
                         .vertical_scrollbar(&self.side_scroll),
                 )
                 .child(div().flex_1().min_w_0().h_full().child(preview))
@@ -90,7 +113,7 @@ impl App {
                 .w_full()
                 .gap(u(18.0))
                 .child(self.recognition_card(GAP, window, cx))
-                .child(self.format_card(GAP, window, cx))
+                .child(self.format_card(GAP, room, window, cx))
                 .child(self.dest_card(GAP, room, window, cx))
                 .child(
                     div()
@@ -109,7 +132,7 @@ impl App {
                         .track_scroll(&self.side_scroll)
                         .child(cards),
                 )
-                .children(ui::fades(&self.side_scroll, ui::BG))
+                .child(ui::edges(&self.side_scroll, ui::BG))
                 .vertical_scrollbar(&self.side_scroll)
                 .into_any_element()
         }
@@ -182,11 +205,17 @@ impl App {
                 }),
             ))
             .when(open, |s| {
-                let field = ui::field(&self.inputs.mask, tr(l, "mask"), l, false);
+                let field = ui::field(&self.inputs.mask, tr(l, "mask"), false);
+                // Finché è vuoto mostra un esempio, scritto come il resto della finestra.
+                let field = if self.config.mask.is_empty() {
+                    field
+                } else {
+                    ui::mono_field(field)
+                };
                 s.child(ui::space(6.0)).child(
                     ui::section_body()
                         .child(muted(tr(l, "mask")))
-                        .child(ui::mono_field(field).w_full())
+                        .child(field.w_full())
                         .child(muted(tr(l, "mask_help"))),
                 )
             })
@@ -245,7 +274,7 @@ impl App {
                 card = card.child(
                     ui::row(gap)
                         .child(
-                            ui::field(&self.inputs.query, tr(l, "query_hint"), l, false)
+                            ui::field(&self.inputs.query, tr(l, "query_hint"), false)
                                 .flex_1()
                                 .min_w(u(60.0)),
                         )
@@ -369,8 +398,33 @@ impl App {
         width.ceil()
     }
 
-    /// Formato dei nomi: il preset in vista, i modelli da aprire solo per cambiarli.
-    fn format_card(&mut self, gap: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// I campi dei formati sono in vista: li ha aperti l'utente, o ce n'è uno da correggere.
+    fn formats_shown(&self) -> bool {
+        self.formats_open || self.format_error.is_some()
+    }
+
+    /// Quanto è larga la card con i segnaposto aperti, che non vanno a capo; 0 se sono chiusi.
+    fn placeholders_width(&self, window: &Window, cx: &Context<Self>) -> f32 {
+        if !self.placeholders_open || !self.formats_shown() {
+            return 0.0;
+        }
+        let l = self.lang();
+        let widest = |widths: [f32; 11]| widths.into_iter().fold(0.0, f32::max);
+        let codes = widest(PLACEHOLDERS.map(|(code, _)| ui::code_width(code)));
+        let words =
+            widest(PLACEHOLDERS.map(|(_, key)| ui::text_width(tr(l, key), 13.0, window, cx)));
+        (CARD_EDGES + 2.0 * INDENT + codes + PH_GAP + words).ceil()
+    }
+
+    /// Formato dei nomi: il preset in vista, i modelli da aprire solo per cambiarli. I campi stanno in una card larga
+    /// `width`, anche quando i segnaposto la allargano.
+    fn format_card(
+        &mut self,
+        gap: f32,
+        width: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let l = self.lang();
         let presets = self.presets();
         let current = self.current_preset(&presets);
@@ -397,7 +451,8 @@ impl App {
             window,
             cx,
         );
-        let open = self.formats_open || self.format_error.is_some();
+        let open = self.formats_shown();
+        let area = width - CARD_EDGES - INDENT;
         ui::card(LINE)
             .child(ui::heading(tr(l, "card_format")))
             .child(ui::space(10.0))
@@ -431,8 +486,7 @@ impl App {
                 s.child(ui::space(6.0)).child(
                     ui::row(gap)
                         .child(
-                            ui::field(&self.inputs.preset, tr(l, "preset_name"), l, false)
-                                .w(u(170.0)),
+                            ui::field(&self.inputs.preset, tr(l, "preset_name"), false).w(u(170.0)),
                         )
                         .child(ui::press(
                             ui::button("save-preset", tr(l, "save"), Kind::Primary, ok),
@@ -467,9 +521,19 @@ impl App {
                 s.child(ui::space(6.0)).child(
                     ui::section_body()
                         .child(muted(tr(l, "fmt_episode")))
-                        .child(ui::mono_area(&self.inputs.episode, tr(l, "fmt_episode"), l))
+                        .child(ui::mono_area(
+                            &self.inputs.episode,
+                            tr(l, "fmt_episode"),
+                            area,
+                            cx,
+                        ))
                         .child(muted(tr(l, "fmt_movie")))
-                        .child(ui::mono_area(&self.inputs.movie, tr(l, "fmt_movie"), l))
+                        .child(ui::mono_area(
+                            &self.inputs.movie,
+                            tr(l, "fmt_movie"),
+                            area,
+                            cx,
+                        ))
                         .child(self.placeholders(cx).mt(u(4.0))),
                 )
             })
@@ -481,19 +545,6 @@ impl App {
 
     /// Cosa si può scrivere in un formato.
     fn placeholders(&self, cx: &mut Context<Self>) -> Div {
-        const ROWS: [(&str, &str); 11] = [
-            ("{n}", "ph_n"),
-            ("{y}", "ph_y"),
-            ("{s} {e}", "ph_se"),
-            ("{s00} {e00}", "ph_se00"),
-            ("{s00e00}", "ph_s00e00"),
-            ("{sxe}", "ph_sxe"),
-            ("{t}", "ph_t"),
-            ("/", "ph_slash"),
-            ("|upper |lower |title", "ph_case"),
-            ("|default:testo", "ph_default"),
-            ("|prefix:… |suffix:…", "ph_affix"),
-        ];
         let l = self.lang();
         let open = self.placeholders_open;
         v_flex()
@@ -515,16 +566,15 @@ impl App {
                     ui::section_body().child(
                         h_flex()
                             .w_full()
-                            .gap(u(12.0))
-                            .child(
-                                v_flex()
-                                    .flex_shrink_0()
-                                    .gap(u(4.0))
-                                    .children(ROWS.map(|(code, _)| cell().child(ui::code(code)))),
-                            )
-                            .child(v_flex().flex_1().min_w_0().gap(u(4.0)).children(ROWS.map(
-                                |(_, key)| cell().child(muted(tr(l, key)).whitespace_nowrap()),
-                            ))),
+                            .gap(u(PH_GAP))
+                            .child(v_flex().flex_shrink_0().gap(u(4.0)).children(
+                                PLACEHOLDERS.map(|(code, _)| cell().child(ui::code(code))),
+                            ))
+                            .child(v_flex().flex_1().min_w_0().gap(u(4.0)).children(
+                                PLACEHOLDERS.map(|(_, key)| {
+                                    cell().child(muted(tr(l, key)).whitespace_nowrap())
+                                }),
+                            )),
                     ),
                 )
             })

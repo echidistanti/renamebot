@@ -9,17 +9,16 @@ pub use crate::skin::{
 };
 use gpui_kit::base::{Popover, SelectableText};
 use gpui_kit::component::input::{Copy, Cut, Input, InputState, Paste, Textarea, TextareaState};
-use gpui_kit::component::native_menu::NativeMenu;
-use gpui_kit::component::scroll::ScrollbarMode;
+use gpui_kit::component::scroll::{ScrollableElement as _, ScrollbarMode};
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _, Theme, h_flex, tooltip::Tooltip, v_flex,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, AnyElement, AnyView, App, Bounds, ClickEvent, Div, ElementId, Entity, FocusHandle,
-    HighlightStyle, KeyDownEvent, Pixels, Point, Role, ScrollHandle, SharedString, Stateful,
-    TextRun, Toggled, Window, canvas, div, fill, font, linear_color_stop, linear_gradient, point,
-    px, size,
+    Action, Anchor, AnyElement, AnyView, App, Bounds, Canvas, ClickEvent, DispatchPhase, Div,
+    ElementId, Entity, FocusHandle, Global, HighlightStyle, Hitbox, HitboxBehavior, KeyDownEvent,
+    MouseMoveEvent, Pixels, Point, Role, ScrollHandle, SharedString, Stateful, TextRun, Toggled,
+    Window, anchored, canvas, div, fill, font, linear_color_stop, linear_gradient, point, px, size,
 };
 use renamebot::i18n::{Lang, tr};
 use std::borrow::Cow;
@@ -41,8 +40,10 @@ const ROW_RATIO: f32 = if cfg!(windows) {
     1.149
 };
 
-/// Il font a larghezza fissa di maschere e formati, incluso nel programma.
+/// Il font a larghezza fissa di maschere e formati, incluso nel programma, il suo corpo e quanto è larga una lettera.
 const MONO: &str = "Hack";
+const MONO_SIZE: f32 = 13.5;
+const MONO_ADVANCE: f32 = MONO_SIZE * 1233.0 / 2048.0;
 
 /// Su Windows e sul Mac il testo è quello del sistema; su Linux, dove il font cambia da un desktop all'altro, è
 /// quello incluso, così la finestra ha le stesse misure dappertutto.
@@ -100,6 +101,11 @@ pub fn text_width(text: &str, size: f32, window: &Window, cx: &App) -> f32 {
     f32::from(line.width())
 }
 
+/// Lo stesso per un testo a larghezza fissa.
+pub fn code_width(text: &str) -> f32 {
+    text.chars().count() as f32 * MONO_ADVANCE
+}
+
 /// Un testo in una riga alta come vuole il suo corpo.
 pub fn text(s: impl Into<SharedString>, size: f32, color: u32) -> Div {
     let s: SharedString = s.into();
@@ -119,7 +125,7 @@ pub fn muted(s: impl Into<SharedString>) -> Div {
 
 /// Un pezzo di formato, a larghezza fissa.
 pub fn code(s: impl Into<SharedString>) -> Div {
-    text(s, 13.5, brand::ACCENT_TEXT)
+    text(s, MONO_SIZE, brand::ACCENT_TEXT)
         .font_family(MONO)
         .whitespace_nowrap()
 }
@@ -264,6 +270,8 @@ pub fn pill(
             })
             .active(move |s| s.bg(hover.opacity(0.85)))
         })
+        // Un pulsante spento quasi si confonde col fondo: si vede che c'è, non che si può premere.
+        .when(!enabled, |s| s.opacity(0.235))
         .child(label)
 }
 
@@ -712,28 +720,149 @@ pub fn section_body() -> Div {
     )
 }
 
-/// Il menu del tasto destro di un campo di testo, nella lingua dell'interfaccia. In un campo nascosto (chiavi e
-/// password) resta solo Incolla: il segreto non si copia.
-fn field_menu(menu: NativeMenu, l: Lang, hidden: bool) -> NativeMenu {
-    let menu = if hidden {
-        menu
-    } else {
-        menu.menu(tr(l, "edit_cut"), Box::new(Cut))
-            .menu(tr(l, "edit_copy"), Box::new(Copy))
-    };
-    menu.menu(tr(l, "edit_paste"), Box::new(Paste))
+/// Il menu del tasto destro di un campo, quando è aperto: dove, e se il campo è nascosto.
+#[derive(Default)]
+struct FieldMenu(Option<(Point<Pixels>, bool)>);
+
+impl Global for FieldMenu {}
+
+/// È aperto il menu del tasto destro di un campo.
+pub fn field_menu_open(cx: &App) -> bool {
+    cx.try_global::<FieldMenu>().is_some_and(|m| m.0.is_some())
 }
 
-/// Un campo di testo di una riga. `name` è la sua etichetta, per i lettori di schermo.
-pub fn field(
-    state: &Entity<InputState>,
-    name: impl Into<SharedString>,
-    l: Lang,
-    hidden: bool,
-) -> Input {
+/// Taglia, copia e incolla nella lingua dell'interfaccia, se qualcuno ha premuto il tasto destro su un campo. In un
+/// campo nascosto (chiavi e password) resta solo Incolla: il segreto non si copia. Va messo sopra tutto il resto: il
+/// clic fuori dal menu chiude solo lui.
+pub fn field_menu(l: Lang, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    let (at, hidden) = cx.try_global::<FieldMenu>()?.0?;
+    let mut items: Vec<(&'static str, &'static str, Box<dyn Action>)> = Vec::new();
+    if !hidden {
+        items.push(("edit_cut", "X", Box::new(Cut)));
+        items.push(("edit_copy", "C", Box::new(Copy)));
+    }
+    items.push(("edit_paste", "V", Box::new(Paste)));
+    let count = items.len();
+    let rows = window
+        .use_keyed_state(("field-menu-rows", count), cx, |_, cx| {
+            focus_rows(count, cx)
+        })
+        .read(cx)
+        .clone();
+    let command = if cfg!(target_os = "macos") {
+        "⌘"
+    } else {
+        "Ctrl+"
+    };
+    let menu = Popover::new("field-menu")
+        .open(true)
+        .track_focus(&rows[0])
+        .on_open_change(|open, window, cx| {
+            if !*open {
+                cx.set_global(FieldMenu(None));
+                window.refresh();
+            }
+        })
+        .trigger_with(|_, _, _| div().into_any_element())
+        .content(move |_, _, cx| {
+            let popover = cx.entity().downgrade();
+            let list: Vec<AnyElement> = items
+                .into_iter()
+                .zip(&rows)
+                .map(|((label, key, action), row)| {
+                    let popover = popover.clone();
+                    let el = div()
+                        .id(label)
+                        .track_focus(row)
+                        .role(Role::MenuItem)
+                        .aria_label(tr(l, label))
+                        .cursor_pointer()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(u(8.0))
+                        .h(u(30.0))
+                        .px(u(2.0))
+                        .rounded(px(9.0))
+                        .hover(|s| s.bg(col(HOVER)))
+                        .focus_visible(|s| s.bg(col(HOVER)))
+                        .child(text(tr(l, label), 14.5, TEXT))
+                        .child(text(format!("{command}{key}"), 14.5, MUTED));
+                    // Il campo riprende il fuoco prima del comando, che agisce su chi ce l'ha.
+                    press(el, true, None, move |_, window, cx| {
+                        popover.update(cx, |p, cx| p.dismiss(window, cx)).ok();
+                        window.dispatch_action(action.boxed_clone(), cx);
+                    })
+                })
+                .collect();
+            popup_box().child(
+                v_flex()
+                    .id("commands")
+                    .role(Role::Menu)
+                    .on_key_down(walk(rows, |_| ()))
+                    .gap(u(6.0))
+                    .children(list),
+            )
+        });
+    Some(
+        div()
+            .absolute()
+            .inset_0()
+            .occlude()
+            .child(anchored().position(at).child(menu))
+            .into_any_element(),
+    )
+}
+
+/// Il fuoco delle voci di un menu.
+fn focus_rows(count: usize, cx: &mut App) -> Vec<FocusHandle> {
+    (0..count)
+        .map(|_| cx.focus_handle().tab_stop(true))
+        .collect()
+}
+
+/// Le frecce, Inizio e Fine passano da una voce all'altra di un menu; `on_move` riceve quella su cui si arriva.
+fn walk(
+    rows: Vec<FocusHandle>,
+    on_move: impl Fn(usize) + 'static,
+) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+    move |e, window, cx| {
+        let now = rows.iter().position(|r| r.is_focused(window));
+        let last = rows.len().saturating_sub(1);
+        let next = match (e.keystroke.key.as_str(), now) {
+            ("down", Some(n)) => (n + 1).min(last),
+            ("up", Some(n)) => n.saturating_sub(1),
+            ("home", _) | ("down", None) => 0,
+            ("end", _) | ("up", None) => last,
+            _ => return,
+        };
+        if let Some(row) = rows.get(next) {
+            row.focus(window, cx);
+            on_move(next);
+        }
+        cx.stop_propagation();
+    }
+}
+
+/// Il riquadro di un menu aperto.
+fn popup_box() -> Div {
+    div()
+        .p(u(6.0))
+        .rounded(px(10.0))
+        .bg(col(PANEL))
+        .border_1()
+        .border_color(col(LINE))
+        .shadow_lg()
+}
+
+/// Un campo di testo di una riga. `name` è la sua etichetta, per i lettori di schermo; `hidden` se è un segreto.
+pub fn field(state: &Entity<InputState>, name: impl Into<SharedString>, hidden: bool) -> Input {
     let input = Input::new(state)
         .aria_label(name)
-        .context_menu(move |menu, _, _| field_menu(menu, l, hidden))
+        .context_menu(move |menu, window, cx| {
+            open_field_menu(hidden, window, cx);
+            menu
+        })
         .px(u(11.0))
         .py(px(0.0))
         .rounded(px(9.0))
@@ -744,25 +873,38 @@ pub fn field(
     Styled::h(input, u(30.0))
 }
 
+/// Al posto del menu della libreria, che su ogni sistema è diverso, si apre `field_menu`.
+fn open_field_menu(hidden: bool, window: &mut Window, cx: &mut App) {
+    cx.set_global(FieldMenu(Some((window.mouse_position(), hidden))));
+    window.refresh();
+}
+
 /// Lo stesso campo con i caratteri a larghezza fissa, per le maschere.
 pub fn mono_field(field: Input) -> Input {
     field
         .font_family(MONO)
-        .text_size(u(13.5))
+        .text_size(u(MONO_SIZE))
         .line_height(u(16.0))
 }
 
-/// Un campo di più righe a larghezza fissa, per i formati.
+/// Un campo di più righe a larghezza fissa, per i formati: largo `width`, alto quanto serve ma almeno due righe.
 pub fn mono_area(
     state: &Entity<TextareaState>,
     name: impl Into<SharedString>,
-    l: Lang,
+    width: f32,
+    cx: &App,
 ) -> Textarea {
+    let letters = ((width - 24.0) / MONO_ADVANCE) as usize;
+    let rows = wrapped_rows(&state.read(cx).value(), letters).max(2);
     Textarea::new(state)
         .small()
         .aria_label(name)
-        .context_menu(move |menu, _, _| field_menu(menu, l, false))
-        .w_full()
+        .context_menu(|menu, window, cx| {
+            open_field_menu(false, window, cx);
+            menu
+        })
+        .h(u(rows as f32 * 16.0 + 12.0))
+        .w(u(width))
         .px(u(3.0))
         .py(u(3.0))
         .rounded(px(9.0))
@@ -772,27 +914,72 @@ pub fn mono_area(
         .line_height(u(16.0))
 }
 
-/// Il velo in alto e in basso di un elenco che continua oltre il bordo. `bg` è il colore su cui sta.
-pub fn fades(scroll: &ScrollHandle, bg: u32) -> [Div; 2] {
-    const SIZE: f32 = 20.0;
-    let up = f32::from(-scroll.offset().y);
-    let down = f32::from(scroll.max_offset().y) - up;
-    let veil = |rest: f32, angle: f32| {
-        let strength = (rest / SIZE).clamp(0.0, 1.0) * 0.5;
-        div()
-            .absolute()
-            .left_0()
-            .right_0()
-            .h(u(SIZE))
-            .when(strength > 0.0, |s| {
-                s.bg(linear_gradient(
-                    angle,
-                    linear_color_stop(col(bg).opacity(strength), 0.0),
-                    linear_color_stop(col(bg).opacity(0.0), 1.0),
-                ))
-            })
-    };
-    [veil(up, 180.0).top_0(), veil(down, 0.0).bottom_0()]
+/// Quante righe occupa un testo che va a capo agli spazi, con `width` lettere per riga; una parola più lunga di una riga
+/// si spezza.
+fn wrapped_rows(text: &str, width: usize) -> usize {
+    text.split('\n')
+        .map(|line| {
+            let (mut rows, mut start, mut space) = (1, 0, None);
+            for (i, c) in line.chars().enumerate() {
+                if i - start >= width.max(1) {
+                    start = space.take().unwrap_or(i - 1) + 1;
+                    rows += 1;
+                }
+                if c == ' ' {
+                    space = Some(i);
+                }
+            }
+            rows
+        })
+        .sum()
+}
+
+/// Ciò che dice che un elenco continua oltre il bordo: un velo in alto e in basso e, con il puntatore sopra, il filo
+/// della barra di scorrimento. Va steso sopra l'elenco; `bg` è il colore su cui sta. Si disegna dopo di lui, quando si
+/// sa fin dove è scorso.
+pub fn edges(scroll: &ScrollHandle, bg: u32) -> Canvas<Hitbox> {
+    let scroll = scroll.clone();
+    canvas(
+        |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
+        move |b, hitbox, window, _| {
+            let unit = window.rem_size() / 16.0;
+            let (high, rest) = (b.size.height, scroll.max_offset().y);
+            let up = -scroll.offset().y;
+            let veil = unit * 20.0;
+            for (hidden, angle, y) in [(up, 180.0, b.top()), (rest - up, 0.0, b.bottom() - veil)] {
+                let strength = (hidden / veil).clamp(0.0, 1.0) * 0.5;
+                if strength > 0.0 {
+                    let place = Bounds::new(point(b.left(), y), size(b.size.width, veil));
+                    let shade = linear_gradient(
+                        angle,
+                        linear_color_stop(col(bg).opacity(strength), 0.0),
+                        linear_color_stop(col(bg).opacity(0.0), 1.0),
+                    );
+                    window.paint_quad(fill(place, shade));
+                }
+            }
+            let hovered = hitbox.is_hovered(window);
+            if hovered && rest > px(0.0) {
+                let (wide, whole) = (unit * 2.0, high + rest);
+                let thread = |top: Pixels, height: Pixels| {
+                    Bounds::new(point(b.right() - wide, b.top() + top), size(wide, height))
+                };
+                window.paint_quad(fill(thread(px(0.0), high), col(LINE).opacity(0.25)));
+                window.paint_quad(fill(
+                    thread(high * (up / whole), high * (high / whole)),
+                    col(TEXT).opacity(0.6),
+                ));
+            }
+            let view = window.current_view();
+            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture && hitbox.is_hovered(window) != hovered {
+                    cx.notify(view);
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// Una voce di un menu a tendina.
@@ -849,10 +1036,11 @@ pub fn combo(
     const LIST: f32 = 200.0;
     let id: ElementId = id.into();
     let (name, current): (SharedString, SharedString) = (name.into(), current.into());
-    let choices = entries
-        .iter()
-        .filter(|e| matches!(e, Entry::Choice { .. }))
-        .count();
+    // Dove sta ogni scelta nell'elenco, che ha anche linee e titoletti.
+    let places: Vec<usize> = (0..entries.len())
+        .filter(|&i| matches!(entries[i], Entry::Choice { .. }))
+        .collect();
+    let choices = places.len();
     let selected = entries
         .iter()
         .filter_map(|e| match e {
@@ -864,9 +1052,7 @@ pub fn combo(
         ElementId::NamedInteger(format!("{id}-rows").into(), choices as u64),
         cx,
         |_, cx| ComboState {
-            rows: (0..choices)
-                .map(|_| cx.focus_handle().tab_stop(true))
-                .collect(),
+            rows: focus_rows(choices, cx),
             scroll: ScrollHandle::new(),
             trigger: Rc::default(),
         },
@@ -885,6 +1071,7 @@ pub fn combo(
     let on_pick = Rc::new(on_pick);
 
     let first = selected.unwrap_or(0);
+    let place = places.get(first).copied();
     let popover = Popover::new(id)
         .anchor(if up {
             Anchor::BottomLeft
@@ -900,8 +1087,8 @@ pub fn combo(
         .on_open_change({
             let scroll = scroll.clone();
             move |open, _, _| {
-                if *open {
-                    scroll.scroll_to_item(first);
+                if *open && let Some(place) = place {
+                    scroll.scroll_to_item(place);
                 }
             }
         })
@@ -994,57 +1181,25 @@ pub fn combo(
             }
             let keys = {
                 let scroll = scroll.clone();
-                move |e: &KeyDownEvent, window: &mut Window, cx: &mut App| {
-                    let now = rows.iter().position(|r| r.is_focused(window));
-                    let last = rows.len().saturating_sub(1);
-                    let next = match (e.keystroke.key.as_str(), now) {
-                        ("down", Some(n)) => (n + 1).min(last),
-                        ("up", Some(n)) => n.saturating_sub(1),
-                        ("home", _) | ("down", None) => 0,
-                        ("end", _) | ("up", None) => last,
-                        _ => return,
-                    };
-                    if let Some(row) = rows.get(next) {
-                        row.focus(window, cx);
-                        scroll.scroll_to_item(next);
-                    }
-                    cx.stop_propagation();
-                }
+                walk(rows, move |n| scroll.scroll_to_item(places[n]))
             };
-            div()
-                .min_w(min_width)
-                .p(u(6.0))
-                .rounded(px(10.0))
-                .bg(col(PANEL))
-                .border_1()
-                .border_color(col(LINE))
-                .shadow_lg()
-                .relative()
-                .child(
-                    v_flex()
-                        .id("choices")
-                        .role(Role::ListBox)
-                        .on_key_down(keys)
-                        .gap(u(6.0))
-                        .max_h(u(LIST))
-                        .overflow_y_scroll()
-                        .track_scroll(&scroll)
-                        .children(list),
-                )
-                .children(
-                    fades(&scroll, PANEL)
-                        .into_iter()
-                        .enumerate()
-                        .map(|(n, veil)| {
-                            veil.left(u(6.0)).right(u(6.0)).map(|v| {
-                                if n == 0 {
-                                    v.top(u(6.0))
-                                } else {
-                                    v.bottom(u(6.0))
-                                }
-                            })
-                        }),
-                )
+            popup_box().min_w(min_width).child(
+                div()
+                    .relative()
+                    .child(
+                        v_flex()
+                            .id("choices")
+                            .role(Role::ListBox)
+                            .on_key_down(keys)
+                            .gap(u(6.0))
+                            .max_h(u(LIST))
+                            .overflow_y_scroll()
+                            .track_scroll(&scroll)
+                            .children(list),
+                    )
+                    .child(edges(&scroll, PANEL))
+                    .vertical_scrollbar(&scroll),
+            )
         })
 }
 
@@ -1080,6 +1235,17 @@ mod tests {
             "àèì…ìòù",
             "conta i caratteri, non i byte"
         );
+    }
+
+    #[test]
+    fn le_righe_di_un_formato() {
+        let films = "Movies/{n}{y|prefix: (|suffix:)}/{n}{y|prefix: (|suffix:)}";
+        assert_eq!(wrapped_rows(films, 35), 3, "va a capo solo agli spazi");
+        assert_eq!(wrapped_rows(films, 47), 2);
+        assert_eq!(wrapped_rows(films, 200), 1);
+        assert_eq!(wrapped_rows("{n}\n{y}\n", 35), 3);
+        assert_eq!(wrapped_rows("aaaaaaaaaa", 4), 3, "una parola lunga");
+        assert_eq!(wrapped_rows("", 35), 1);
     }
 
     #[test]

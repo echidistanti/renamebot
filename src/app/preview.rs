@@ -279,6 +279,7 @@ impl App {
                                     .h(u(21.0))
                                     .child(
                                         ui::copyable("new", name, 14.0, ink, Vec::new())
+                                            .mt(u(1.0))
                                             .flex_1()
                                             .min_w_0()
                                             .truncate(),
@@ -287,7 +288,7 @@ impl App {
                                         s.child(
                                             ui::chip(state, color)
                                                 .id("state")
-                                                .ml(u(20.0))
+                                                .ml(u(16.0))
                                                 .tooltip(ui::tip(tr(l, hint))),
                                         )
                                     }),
@@ -295,6 +296,7 @@ impl App {
                             .child(
                                 ui::copyable("where", line, 12.5, MUTED, marks)
                                     .id("where-tip")
+                                    .mt(u(-1.0))
                                     .w_full()
                                     .truncate()
                                     .when(!whole.is_empty(), |s| {
@@ -368,7 +370,7 @@ pub(super) fn virtual_list(
                         .children(drawn),
                 ),
         )
-        .children(ui::fades(scroll, ui::CARD))
+        .child(ui::edges(scroll, ui::CARD))
         .vertical_scrollbar(scroll)
 }
 
