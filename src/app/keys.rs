@@ -31,23 +31,37 @@ pub(super) const WINDOW: &str = "RenameBot";
 pub(super) const EDIT: &str = "RenameBotEdit";
 pub(super) const BUTTONS: &str = "RenameBotButtons";
 
-/// `secondary` è Cmd sul Mac e Ctrl altrove.
+/// Il tasto delle scorciatoie: Cmd sul Mac, Ctrl altrove.
+macro_rules! command {
+    ($key:literal) => {
+        if cfg!(target_os = "macos") {
+            concat!("cmd-", $key)
+        } else {
+            concat!("ctrl-", $key)
+        }
+    };
+}
+
 pub fn bind(cx: &mut gpui_kit::App) {
-    cx.bind_keys([
-        KeyBinding::new("secondary-o", AddFiles, Some(WINDOW)),
-        KeyBinding::new("secondary-,", ToggleOptions, Some(WINDOW)),
-        KeyBinding::new("secondary-v", PastePaths, Some(WINDOW)),
-        KeyBinding::new("secondary-z", UndoLast, Some(WINDOW)),
-        KeyBinding::new("secondary-enter", Run, Some(WINDOW)),
+    cx.bind_keys(bindings());
+}
+
+fn bindings() -> Vec<KeyBinding> {
+    vec![
+        KeyBinding::new(command!("o"), AddFiles, Some(WINDOW)),
+        KeyBinding::new(command!(","), ToggleOptions, Some(WINDOW)),
+        KeyBinding::new(command!("v"), PastePaths, Some(WINDOW)),
+        KeyBinding::new(command!("z"), UndoLast, Some(WINDOW)),
+        KeyBinding::new(command!("enter"), Run, Some(WINDOW)),
         KeyBinding::new("escape", Dismiss, Some(WINDOW)),
-        KeyBinding::new("secondary-=", ZoomIn, Some(WINDOW)),
-        KeyBinding::new("secondary-+", ZoomIn, Some(WINDOW)),
-        KeyBinding::new("secondary--", ZoomOut, Some(WINDOW)),
-        KeyBinding::new("secondary-0", ZoomReset, Some(WINDOW)),
+        KeyBinding::new(command!("="), ZoomIn, Some(WINDOW)),
+        KeyBinding::new(command!("+"), ZoomIn, Some(WINDOW)),
+        KeyBinding::new(command!("-"), ZoomOut, Some(WINDOW)),
+        KeyBinding::new(command!("0"), ZoomReset, Some(WINDOW)),
         // Nel riquadro Invio applica, come il pulsante principale; su un pulsante preme quel pulsante.
         KeyBinding::new("enter", ApplyEdit, Some(EDIT)),
         KeyBinding::new("enter", NoAction, Some(BUTTONS)),
-    ]);
+    ]
 }
 
 impl App {
@@ -178,5 +192,14 @@ impl App {
     pub(super) fn on_close(&mut self, _: &CloseWindow, window: &mut Window, _: &mut Context<Self>) {
         self.save_config();
         window.remove_window();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn le_scorciatoie_sono_scritte_bene() {
+        // Un tasto scritto male fa cadere il programma all'avvio.
+        assert_eq!(super::bindings().len(), 12);
     }
 }

@@ -527,7 +527,8 @@ fn draw_icon(b: Bounds<Pixels>, window: &mut Window, icon: Icon, color: u32) {
         (2.5, 13.5),
         (5.96, 12.72),
     ];
-    let (open, closed): (&[&[(f32, f32)]], &[&[(f32, f32)]]) = match icon {
+    type Lines = &'static [&'static [(f32, f32)]];
+    let (open, closed): (Lines, Lines) = match icon {
         Icon::Pencil => (&[&[(9.36, 3.96), (12.04, 6.64)]], &[BODY]),
         Icon::Remove => (
             &[&[(4.0, 4.0), (12.0, 12.0)], &[(12.0, 4.0), (4.0, 12.0)]],

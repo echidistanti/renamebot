@@ -158,12 +158,7 @@ pub fn use_system_font(cx: &mut App) {
     else {
         return;
     };
-    if cx
-        .text_system()
-        .all_font_names()
-        .iter()
-        .any(|name| *name == family)
-    {
+    if cx.text_system().all_font_names().contains(&family) {
         Theme::update(cx, |t| t.font_family = family.into());
     }
 }
