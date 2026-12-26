@@ -73,26 +73,27 @@ click 130 282; calm; shot mask
 click 130 338; typing '{n}.{y'; calm; shot mask-error
 open_app "{$en,\"online\":false}" "${paths[@]}"
 click 130 426; calm; shot formats
-click 130 338; sleep 0.3
-size 1180 960; calm; shot formats-tall
+size 1180 960; click 130 640; calm; shot placeholders
+pos 200 600; xdotool click 5 click 5 click 5 click 5; calm; shot placeholders-end
 open_app "{$en,\"online\":false}" "${paths[@]}"
 click 1123 62; calm; shot options
 click 900 172; sleep 0.5; shot options-lang; xdotool key Escape; sleep 0.5
 open_app "{$en,\"online\":false}" "${paths[@]}"
 click 1090 561; click 657 270; typing "Grizzly Man"; click 532 310; typing "2005"; calm; shot edit
-click 657 270 3; sleep 0.5; shot field-menu; xdotool key Escape; sleep 0.5
-click 827 562; calm; shot edited
-click 1123 124; calm; shot clear
-xdotool key Escape; sleep 0.5
+click 657 270 3; sleep 0.5; shot field-menu; xdotool key Escape Escape; sleep 0.5
+click 1090 561; click 532 310; typing "20x5"; calm; shot edit-error
+typing "2005"; click 827 562; calm; shot edited
+click 1090 561; calm; shot edit-again; xdotool key Escape; sleep 0.5
+click 1123 124; calm; shot clear; xdotool key Escape; sleep 0.5
 size 960 620; calm; shot films-min
+click 903 62; calm; shot options-min; xdotool key Escape; sleep 0.5
 size 1600 900; calm; shot films-big
-# I sottotitoli senza chiave: ogni riga dice l'errore, e l'avviso sta sopra la barra.
 size 1180 760
 click 138 124; calm; shot subs
-click 200 733; sleep 0.5; shot subs-lang; xdotool key Down Return; sleep 0.5
-calm; shot subs-picked
+click 200 733; sleep 0.5; shot subs-lang; xdotool key Escape; sleep 0.5
+# I sottotitoli senza chiave: ogni riga dice l'errore, e l'avviso sta sopra la barra.
 open_app "{$en,\"online\":false,\"sub_lang\":\"it\"}" "${paths[@]}"
-click 138 124; click 930 733; sleep 5; calm; shot subs-rows
+click 138 124; click 985 733; sleep 5; calm; shot subs-rows
 # Rinomina e annulla.
 open_app "{$en,\"online\":false}" "${paths[@]}"
 click 587 187; calm; shot preview
@@ -100,6 +101,7 @@ click 587 187; click 1096 733; sleep 1; calm; shot done
 pos 100 733; sleep 1.5; shot tip-undo
 click 100 733; sleep 1; calm; shot undone
 ctrl plus; ctrl plus; calm; shot zoom
+ctrl plus; calm; shot zoom-narrow
 ctrl 0; calm; shot zoom-reset
 # Cartella di destinazione, preset proprio, italiano.
 open_app '{"online":false,"dest":"/srv/media/library/films and series/new arrivals","recent_dests":["/srv/media/library/films and series/new arrivals","/mnt/nas"],"presets":[{"name":"Mio","episode":"{n} {sxe}","movie":"{n}"}],"fmt_episode":"{n} {sxe}","fmt_movie":"{n}","action":"Copy"}' "${paths[@]}"

@@ -187,7 +187,7 @@ impl App {
         // Sotto il pulsante Options, ma sempre tutto dentro la finestra.
         let corner = point(
             window.viewport_size().width - shadow.right - border - px(16.0 * k),
-            shadow.top + border + px(34.0 + 62.0 * k),
+            shadow.top + border + px((34.0 + 62.0) * k),
         );
         let panel = card
             .id("options-panel")

@@ -6,7 +6,7 @@ use crate::{brand, skin};
 use gpui_kit::component::{h_flex, native_menu::NativeMenu, v_flex, window_paddings};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Decorations, Div, MouseButton, SharedString, Window, canvas, div, px,
+    AnyElement, Context, Decorations, Div, MouseButton, SharedString, Window, canvas, div,
 };
 use renamebot::i18n::{Lang, files_word, tr};
 use renamebot::ops::Action;

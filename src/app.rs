@@ -24,7 +24,7 @@ use renamebot::metadata::{self, Candidate, Episode, GroupSpec};
 use renamebot::ops::{self, Action, Batch, History, Report};
 use renamebot::plan::{Formats, PlanItem, Status, build_plan, info_from_name};
 use renamebot::subs::{self, Client, Session, SubCandidate};
-use renamebot::template::{Fields, MediaInfo, Template};
+use renamebot::template::{MediaInfo, Template};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

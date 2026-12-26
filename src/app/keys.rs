@@ -3,7 +3,6 @@
 
 use super::{App, Pick, View};
 use crate::{skin, ui};
-use gpui_kit::prelude::*;
 use gpui_kit::{Context, Focusable as _, KeyBinding, NoAction, Window};
 
 gpui_kit::actions!(

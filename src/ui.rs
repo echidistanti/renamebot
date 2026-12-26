@@ -3,11 +3,11 @@
 //! Le icone sono disegnate con linee e forme, quindi non dipendono dai glifi del font.
 
 use crate::brand;
-use crate::skin::{self, HOVER, ON_ACCENT, line};
+use crate::skin::{self, A11yDisabledExt as _, HOVER, ON_ACCENT, line};
 pub use crate::skin::{
     BG, CARD, DANGER, FIELD, LINE, MUTED, PANEL, SUCCESS, TEXT, WARN, col, control, u,
 };
-use gpui_kit::base::{A11yDisabledExt as _, Popover, SelectableText};
+use gpui_kit::base::{Popover, SelectableText};
 use gpui_kit::component::input::{Copy, Cut, Input, InputState, Paste, Textarea, TextareaState};
 use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::component::scroll::ScrollbarMode;
