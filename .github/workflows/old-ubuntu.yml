@@ -20,7 +20,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - run: gh run download 51993252400 --repo "$GITHUB_REPOSITORY" --name renamebot-linux-x86_64-appimage --dir .
+      - run: gh run download 51988054463 --repo "$GITHUB_REPOSITORY" --name renamebot-linux-x86_64-appimage --dir .
       - run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick libegl1 libgl1-mesa-dri mesa-vulkan-drivers mesa-utils vulkan-tools libxkbcommon-x11-0 xcompmgr
