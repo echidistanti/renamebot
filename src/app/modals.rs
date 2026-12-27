@@ -5,6 +5,7 @@ use super::keys::{self, ApplyEdit};
 use super::options::form_row;
 use super::window::name_of;
 use super::{App, info_from_name};
+use crate::skin;
 use crate::ui::{self, DANGER, Kind, muted, u};
 use gpui_kit::component::{FocusTrapElement as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -167,7 +168,10 @@ impl App {
             .on_action(cx.listener(Self::on_apply_edit))
             .child(ui::heading(tr(l, "edit_title")))
             .child(ui::space(6.0))
-            .child(muted(name_of(&path)).truncate())
+            .child(
+                skin::whole_on_hover(muted(name_of(&path)), "edit-file", name_of(&path), 13.0)
+                    .truncate(),
+            )
             .child(ui::space(6.0))
             .child(ui::text(tr(l, "edit_help"), 12.0, ui::MUTED))
             .child(ui::space(14.0))
@@ -185,6 +189,7 @@ impl App {
             .child(muted(tr(l, "f_result")))
             .when_some(preview, |s, (shown, status)| {
                 let (state, color, hint, _) = self.status_look(&status);
+                let result = shown.unwrap_or_else(|| "—".into());
                 s.child(ui::space(6.0)).child(
                     ui::row(8.0)
                         .child(
@@ -193,10 +198,15 @@ impl App {
                                 .tooltip(ui::tip(tr(l, hint))),
                         )
                         .child(
-                            ui::text(shown.unwrap_or_else(|| "—".into()), 14.0, ui::TEXT)
-                                .flex_1()
-                                .min_w_0()
-                                .truncate(),
+                            skin::whole_on_hover(
+                                ui::copyable("edit-result", result.clone(), 14.0, ui::TEXT, vec![]),
+                                "edit-result-tip",
+                                result,
+                                14.0,
+                            )
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
                         ),
                 )
             })

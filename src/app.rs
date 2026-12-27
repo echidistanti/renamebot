@@ -321,6 +321,14 @@ impl App {
         // non arriverebbero a nessuno.
         subscriptions
             .push(cx.on_focus_lost(window, |app, window, cx| app.release_focus(window, cx)));
+        // Maschera e formati si salvano solo alla chiusura: qui passano la X di Windows, Alt+F4 e il pulsante rosso del
+        // Mac. La X disegnata da noi su Linux salva da sé, Cmd+Q passa da on_app_quit, che a finestra chiusa non trova
+        // più nulla da salvare.
+        let me = cx.weak_entity();
+        window.on_window_should_close(cx, move |_, cx| {
+            me.update(cx, |app, _| app.save_config()).ok();
+            true
+        });
         subscriptions.push(cx.on_app_quit(|app, _| {
             app.save_config();
             async {}

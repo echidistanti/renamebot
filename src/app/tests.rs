@@ -343,6 +343,22 @@ fn i_percorsi_si_incollano_nell_elenco_e_il_testo_nel_campo(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn chiudere_la_finestra_dal_sistema_salva_la_maschera(cx: &mut TestAppContext) {
+    let l = Lang::En;
+    let mut stage = Stage::new(cx, l, &[]);
+    let path = stage.dir.path().join("config.json");
+    let app = stage.app.clone();
+    let to = path.clone();
+    stage.window(|_, cx| app.update(cx, |app, _| app.config_path = Some(to)));
+    stage.click("mask-section");
+    stage.tab_to(tr(l, "mask"));
+    stage.copy("{n}.{y}");
+    stage.command("v");
+    assert!(VisualTestContext::from_window(stage.window, stage.cx).simulate_close());
+    assert_eq!(Config::load(&path).mask, "{n}.{y}");
+}
+
+#[gpui_kit::test]
 fn i_dati_corretti_a_mano_si_applicano_e_non_si_perdono_per_sbaglio(cx: &mut TestAppContext) {
     let l = Lang::En;
     let mut stage = Stage::new(cx, l, &["documentary no info.mp4"]);

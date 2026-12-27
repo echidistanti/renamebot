@@ -446,10 +446,15 @@ impl App {
                     ui::row(8.0)
                         .child(ui::text(tr(l, word), 14.0, color).flex_shrink_0())
                         .child(
-                            ui::copyable("notice", text, 13.0, MUTED, Vec::new())
-                                .flex_1()
-                                .min_w_0()
-                                .truncate(),
+                            skin::whole_on_hover(
+                                ui::copyable("notice", text.clone(), 13.0, MUTED, Vec::new()),
+                                "notice-tip",
+                                text,
+                                13.0,
+                            )
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
                         )
                         .when(subs, |s| {
                             s.child(ui::press(

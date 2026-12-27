@@ -5,6 +5,7 @@ use super::side::{CARD_EDGES, chosen};
 use super::window::{bottom_bar, name_of};
 use super::{App, LANGS, SubState, is_setup_error};
 use crate::brand;
+use crate::skin;
 use crate::ui::{self, DANGER, Entry, Kind, LINE, MUTED, STRONG, SUCCESS, TEXT, col, muted, u};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -87,14 +88,24 @@ impl App {
         let below: Option<AnyElement> = match &r.state {
             // Un errore che vale per tutti è già scritto una volta sola, sopra la barra in basso.
             SubState::Failed(e) if !is_setup_error(e) => Some(
-                ui::copyable("error", e.localized(l), 13.0, DANGER, Vec::new())
-                    .truncate()
-                    .into_any_element(),
+                skin::whole_on_hover(
+                    ui::copyable("error", e.localized(l), 13.0, DANGER, Vec::new()),
+                    "error-tip",
+                    e.localized(l),
+                    13.0,
+                )
+                .truncate()
+                .into_any_element(),
             ),
             SubState::Saved(p) => Some(
-                ui::copyable("saved", name_of(p), 13.0, MUTED, Vec::new())
-                    .truncate()
-                    .into_any_element(),
+                skin::whole_on_hover(
+                    ui::copyable("saved", name_of(p), 13.0, MUTED, Vec::new()),
+                    "saved-tip",
+                    name_of(p),
+                    13.0,
+                )
+                .truncate()
+                .into_any_element(),
             ),
             _ => r.candidates.get(r.selected).map(|current| {
                 let entries = r
@@ -168,10 +179,15 @@ impl App {
                                 },
                             ))
                             .child(
-                                ui::copyable("name", name, 14.0, TEXT, Vec::new())
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate(),
+                                skin::whole_on_hover(
+                                    ui::copyable("name", name.clone(), 14.0, TEXT, Vec::new()),
+                                    "name-tip",
+                                    name,
+                                    14.0,
+                                )
+                                .flex_1()
+                                .min_w_0()
+                                .truncate(),
                             )
                             .child(ui::chip(tr(l, state), color).ml(u(8.0))),
                     )

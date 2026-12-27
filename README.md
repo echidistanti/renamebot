@@ -330,7 +330,7 @@ packaging/linux/build-appimage.sh 0.3.0  # on Linux, after cargo build --release
 packaging/macos/build-app.sh 0.3.0       # on macOS, the same: dist/RenameBot-0.3.0-macos-arm64.zip
 ```
 
-On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac, Xcode compiles the shaders. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
+On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac the Xcode command line tools are enough. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
 
 **GitHub does the heavy lifting.**
 

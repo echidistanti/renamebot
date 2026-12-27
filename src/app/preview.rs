@@ -3,6 +3,7 @@
 use super::window::name_of;
 use super::{App, file_name, needs_review, side::CARD_EDGES};
 use crate::brand;
+use crate::skin;
 use crate::ui::{self, DANGER, Icon, LINE, MUTED, PANEL, SUCCESS, TEXT, WARN, col, u};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -251,10 +252,15 @@ impl App {
                     .py(u(4.0))
                     // Colonna di sinistra: il nome che il file ha adesso.
                     .child(
-                        ui::copyable("old", name_of(&item.source), 14.0, MUTED, Vec::new())
-                            .w(u(old_col))
-                            .flex_shrink_0()
-                            .truncate(),
+                        skin::whole_on_hover(
+                            ui::copyable("old", name_of(&item.source), 14.0, MUTED, Vec::new()),
+                            "old-tip",
+                            name_of(&item.source),
+                            14.0,
+                        )
+                        .w(u(old_col))
+                        .flex_shrink_0()
+                        .truncate(),
                     )
                     // La freccia sta all'altezza dei due nomi; è decorativa, quindi più spenta del testo.
                     .child(
@@ -278,11 +284,22 @@ impl App {
                                     .w_full()
                                     .h(u(21.0))
                                     .child(
-                                        ui::copyable("new", name, 14.0, ink, Vec::new())
-                                            .mt(u(1.0))
-                                            .flex_1()
-                                            .min_w_0()
-                                            .truncate(),
+                                        skin::whole_on_hover(
+                                            ui::copyable(
+                                                "new",
+                                                name.clone(),
+                                                14.0,
+                                                ink,
+                                                Vec::new(),
+                                            ),
+                                            "new-tip",
+                                            name,
+                                            14.0,
+                                        )
+                                        .mt(u(1.0))
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate(),
                                     )
                                     .when(item.status != Status::Ok, |s| {
                                         s.child(

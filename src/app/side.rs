@@ -2,6 +2,7 @@
 //! metterli.
 
 use super::{App, GroupState, Pick, is_setup_error};
+use crate::skin;
 use crate::ui::{self, Entry, Icon, Kind, LINE, MUTED, STRONG, TEXT, col, muted, u};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Sizable as _, h_flex, spinner::Spinner, v_flex};
@@ -300,10 +301,15 @@ impl App {
                     ui::row(gap)
                         .when(loading, |s| s.child(spinner(self.zoom)))
                         .child(
-                            ui::text(g.spec.query.clone(), 14.5, STRONG)
-                                .flex_1()
-                                .min_w_0()
-                                .truncate(),
+                            skin::whole_on_hover(
+                                ui::text(g.spec.query.clone(), 14.5, STRONG),
+                                "query-tip",
+                                g.spec.query.clone(),
+                                14.5,
+                            )
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
                         )
                         .child(pencil(cx)),
                 );
