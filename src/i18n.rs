@@ -91,11 +91,6 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
             "File singoli o cartelle intere, oppure i loro percorsi incollati con Ctrl+V: i video li cerco anche nelle sottocartelle.",
             "Single files or whole folders, or their paths pasted with Ctrl+V: videos in subfolders are found too.",
         ),
-        "open_title" => ("Aggiungi film e serie", "Add films and series"),
-        "open_body" => (
-            "Scegli singoli file o cartelle intere, o incollane i percorsi con Ctrl+V: i video li cerco anche nelle sottocartelle.",
-            "Pick single files or whole folders, or paste their paths with Ctrl+V: videos in subfolders are found too.",
-        ),
         // Lettura dei nomi
         "card_reading" => ("Riconoscimento", "Recognition"),
         "mask_section" => (

@@ -114,7 +114,7 @@ Download from the **[latest release](https://github.com/echidistanti/renamebot/r
 **macOS without the *Open Anyway* step.** A file downloaded with `curl` in Terminal is not marked as coming from the internet, so macOS opens the app without asking. Put the version you want in `v` (it is in the release title) and run:
 
 ```sh
-v=0.3.0
+v=0.4.0
 curl -LO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
 ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
 ```
@@ -123,9 +123,9 @@ The same three lines with a newer version update it.
 
 **Requirements:** a 64-bit system and a screen that fits a window of 960 × 620.
 
-- *Windows 11.* Windows 10 may work; I have not checked.
-- *macOS 11 or newer, Apple Silicon.* Intel Macs are not supported.
-- *Linux, x86-64.* glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later), X11 or Wayland, OpenGL (Mesa is fine), and `xdg-desktop-portal` for the file dialogs, which every mainstream desktop has. AppImages need FUSE 2 (`libfuse2`; on Ubuntu 24.04 `libfuse2t64`), or start it with `--appimage-extract-and-run`.
+- *Windows 11.* The window is drawn with Direct3D 11. Windows 10 may work; I have not checked.
+- *macOS 12 or newer, Apple Silicon.* The window is drawn with Metal. Intel Macs are not supported.
+- *Linux, x86-64.* glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later), X11 or Wayland, Vulkan or OpenGL (Mesa is fine), the `fontconfig`, `libxkbcommon` and `libxkbcommon-x11` libraries, and `xdg-desktop-portal` for the file dialogs, which every mainstream desktop has. AppImages need FUSE 2 (`libfuse2`; on Ubuntu 24.04 `libfuse2t64`), or start it with `--appimage-extract-and-run`.
 
 **Keys, only for what you use them for.** Renaming from the file name needs nothing. For films from the internet you need a free [TMDB API key](https://www.themoviedb.org/settings/api); series work without it, through TVmaze. Subtitles need an [OpenSubtitles API key](https://www.opensubtitles.com/consumers) to search and an OpenSubtitles account to download. Keys go in *Options*.
 
@@ -135,7 +135,7 @@ RenameBot is not code signed. See [Troubleshooting](#troubleshooting) if Windows
 
 The left column follows the work: what the files are, how to name them, where to put them.
 
-1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), paths copied in your file manager and pasted with `Ctrl+V`, drag and drop (not in a native Wayland window), or `renamebot file-or-folder…` from the command line. On macOS every `Ctrl` is `⌘`; there the Finder copies a file's name rather than its path, so drag the files in, or copy them with `⌥⌘C` (*Copy as Pathname*) before `⌘V`.
+1. **Add files:** *Add files* (`Ctrl+O`), *Add folder* (videos in subfolders are found too), paths copied in your file manager and pasted with `Ctrl+V`, drag and drop, or `renamebot file-or-folder…` from the command line. On macOS every `Ctrl` is `⌘`; there the Finder copies a file's name rather than its path, so drag the files in, or copy them with `⌥⌘C` (*Copy as Pathname*) before `⌘V`.
 2. **Recognition.** Names are recognised automatically and, with *Fill in from online data*, completed with official titles and episode names. Each series or film has a list with the other matches; its pencil searches again with a title you type (`Enter` to search, `Esc` to give up). *Unusual names? Use a mask* opens the [mask](#masks), for names automatic recognition gets wrong. For a single stubborn file, use the pencil on its row.
 3. **Name format:** a preset. *Customise the formats* opens the two formats to write your own; keep it with *Save as…*.
 4. **Read the preview.** The counters at the top say how many files are ready and how many need a look; click *N to review* to list only those (the counter fills in while the filter is on), and each of them says how to fix it. Files still waiting for online data are counted apart and are not renamed until it arrives.
@@ -242,11 +242,13 @@ No accounts of its own, no telemetry, no update check. RenameBot connects to `ap
 
 **Not tried yet against the real service: downloading subtitles from OpenSubtitles.** Search, login and download are covered by tests against recorded answers, but I have not looked at a subtitle it fetched. A report is the most useful thing you can send me.
 
+**The window was rewritten in 0.4.0**, from egui to GPUI, to look and work as before and to take dropped files on Wayland too. It has been driven by scripts on GitHub's machines: every screen compared with the old one on Linux, a film and a folder dragged onto it in a Wayland session (sway), its main screens looked at on Windows and its first one on macOS. Those scripts do not try a drop on Windows, macOS or X11.
+
 **macOS is the newest platform** and the least used so far. CI builds the app on Apple Silicon, runs Clippy and the tests there and starts the app.
 
-**Accessibility** is checked by tests on what the window hands to screen readers (a name and a role for every button drawn by RenameBot, the selected tab, the active filter) and on the focus ring; I have not yet tried it with Narrator or Orca.
+**Accessibility** is checked by tests on what the window hands to screen readers (a name and a role for every control, in both languages, and which tab and choice is selected) and on where `Tab` goes; I have not yet tried it with Narrator, VoiceOver or Orca.
 
-**Tests.** Nearly eighty automated tests run on Linux, Windows and macOS on every push: name recognition, masks, formats, the preview and its conflicts, the layout of its columns, moving and undoing on real files in temporary folders (two seasons at once, linked subtitles, a failed move, a name that changes only in its capitals on Windows), the history shared by two windows, and the TMDB, TVmaze and OpenSubtitles clients against recorded answers.
+**Tests.** More than eighty automated tests run on Linux, Windows and macOS on every push: name recognition, masks, formats, the preview and its conflicts, the layout of its columns, the window driven without a screen (keys, menus, pasting, the pencil dialog), moving and undoing on real files in temporary folders (two seasons at once, linked subtitles, a failed move, a name that changes only in its capitals on Windows), the history shared by two windows, and the TMDB, TVmaze and OpenSubtitles clients against recorded answers.
 
 ### Known limits
 
@@ -255,8 +257,7 @@ No accounts of its own, no telemetry, no update check. RenameBot connects to `ap
 - Anime with absolute episode numbers are not understood; season and episode are. A file holding two episodes (`S01E01E02`) is named after the first.
 - TVmaze titles are in English only.
 - The command line opens files in the window; there is no renaming without the window.
-- Linux: dropping files on the window does not work under native Wayland.
-- On Windows and Linux the window is drawn by RenameBot, title bar included, not by the system (on macOS the system's frame and buttons stay). Double-click and right-click on the title bar work as usual; the snap layouts Windows 11 shows over the maximise button do not (`Win+arrow` keys do).
+- On Windows and Linux the window is drawn by RenameBot, title bar included, not by the system (on macOS the system's frame and buttons stay). Double-click the title bar to maximise, right-click it for the window menu. An X11 desktop without a compositor puts its own frame around the window.
 
 ## Troubleshooting
 
@@ -273,15 +274,16 @@ RenameBot has no Apple developer signature. Open *System Settings → Privacy & 
 </details>
 
 <details>
-<summary><b>Dropping files on the window does nothing (Linux)</b></summary>
+<summary><b>The AppImage does not start (Linux)</b></summary>
 
-On Wayland the window library does not pass dropped files on. Use *Add files* or *Add folder*, which always work, or copy the files in your file manager and press `Ctrl+V` in RenameBot.
+Most often FUSE 2 is missing: install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or run it with `--appimage-extract-and-run`. If the terminal says that `libxkbcommon-x11.so.0` or `libfontconfig.so.1` cannot be opened, install that library. If a file dialog never opens, your desktop lacks `xdg-desktop-portal`; install the one for it.
 </details>
 
 <details>
-<summary><b>The AppImage does not start (Linux)</b></summary>
+<summary><b>The window stays black (Linux)</b></summary>
 
-Most often FUSE 2 is missing: install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or run it with `--appimage-extract-and-run`. If a file dialog never opens, your desktop lacks `xdg-desktop-portal`; install the one for it.
+Seen on a machine without a graphics card, with the software Vulkan driver of Ubuntu 22.04 (Mesa 23.2). Start RenameBot with OpenGL instead: `VK_DRIVER_FILES=/none RenameBot-….AppImage`.
+
 </details>
 
 <details>
@@ -317,21 +319,22 @@ OpenSubtitles counts downloads per account per day; wait for the reset or use an
 
 ## Building from source
 
-Rust 1.88 or newer.
+Rust 1.95 or newer.
 
 ```sh
 cargo run -- ~/Downloads          # debug build, optionally with files or folders to open
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/macos/build-app.sh 0.3.0  # on macOS, after cargo build --release: dist/RenameBot-0.3.0-macos-arm64.zip
+packaging/linux/build-appimage.sh 0.4.0  # on Linux, after cargo build --release: dist/RenameBot-0.4.0-x86_64.AppImage
+packaging/macos/build-app.sh 0.4.0       # on macOS, the same: dist/RenameBot-0.4.0-macos-arm64.zip
 ```
 
-On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev` before building. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
+On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac the Xcode command line tools are enough. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
 
 **GitHub does the heavy lifting.**
 
-- `ci.yml` runs Clippy and the tests on Linux, Windows and macOS on every push to `main`; on macOS it also packs and starts the app, and keeps that zip for a week as an artifact.
+- `ci.yml` runs Clippy and the tests on Linux, Windows and macOS on every pull request and every push to `main`. It also builds the AppImage, the Windows exe and the Mac app as a release does, starts the AppImage and the Mac app, and keeps all three for a week as artifacts.
 - `release.yml` (*Actions → Release → Run workflow*, with the version) builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on Windows, the AppImage with its `.zsync` file on Ubuntu 22.04, and the Mac app on Apple Silicon, and attaches everything to a draft release. Publishing the draft creates the tag.
 - `screenshots.yml` (*Actions → Screenshots → Run workflow*) starts RenameBot on a virtual display with made-up files, drives it with `xdotool` through `.github/screenshots.sh`, and keeps the images for a week, ready to copy into `docs/`.
 
@@ -339,13 +342,14 @@ On Ubuntu, CI installs `libxkbcommon-dev`, `libwayland-dev` and `libgl1-mesa-dev
 
 | Path | Contents |
 | --- | --- |
-| `src/main.rs`, `app.rs`, `ui.rs` | the window, its screens and state; widgets, colours and icons (egui) |
+| `src/main.rs`, `app.rs`, `app/` | the window: its state and the work behind it; its screens, one file per region, the shortcuts and the tests that drive it |
+| `src/ui.rs`, `skin.rs`, `brand.rs` | the controls and icons; colours and title bar shared with my other apps; the accent colour and the mark (GPUI) |
 | `src/template.rs`, `mask.rs`, `guess.rs` | name formats, masks, recognising names |
 | `src/plan.rs`, `ops.rs` | the preview and its conflicts; moving, copying, linked files, undo history |
 | `src/metadata.rs`, `subs.rs`, `http.rs` | TMDB and TVmaze; OpenSubtitles; HTTP with the disk cache |
 | `src/config.rs`, `i18n.rs`, `error.rs`, `fsx.rs` | settings and presets; every text in Italian and English; errors; safe file writes |
-| `assets/`, `docs/` | the icon (SVG source, PNG, ICO); screenshots |
-| `packaging/`, `build.rs` | Inno Setup script, Linux desktop entry, the Mac app script and `Info.plist`; the exe icon |
+| `assets/`, `docs/` | the icon (SVG source, PNG, ICO) and the fonts; screenshots |
+| `packaging/`, `build.rs` | Inno Setup script; the AppImage script and desktop entry; the Mac app script and `Info.plist`; the exe icon |
 | `.github/` | CI, release and screenshot workflows; the script that drives the screenshots |
 
 ## Contributing
@@ -358,8 +362,10 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. Film an
 
 Series data from [TVmaze](https://www.tvmaze.com), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Subtitles from [OpenSubtitles.com](https://www.opensubtitles.com).
 
-Built with [egui](https://github.com/emilk/egui), [rfd](https://github.com/PolyMeilex/rfd), [ureq](https://github.com/algesten/ureq), [serde](https://serde.rs), [regex](https://github.com/rust-lang/regex), [dirs](https://github.com/dirs-dev/dirs-rs), [winresource](https://github.com/BenjaminRi/winresource), [Inno Setup](https://jrsoftware.org/isinfo.php) and [appimagetool](https://github.com/AppImage/appimagetool). The behaviour is inspired by FileBot and [FileBot Pro](https://github.com/davamudev/FileBot-Pro); no code from them is used.
+The window is built with [GPUI](https://github.com/zed-industries/gpui), from the makers of Zed, and [GPUI Kit](https://github.com/longbridge/gpui-kit) by Longbridge, both under the Apache License 2.0. It carries two fonts, each with its licence in `assets/fonts/`: [Ubuntu](https://design.ubuntu.com/font) Light, used on Linux (Ubuntu Font Licence 1.0), and [Hack](https://sourcefoundry.org/hack/) (MIT and Bitstream Vera licences).
+
+Built also with [rfd](https://github.com/PolyMeilex/rfd), [ureq](https://github.com/algesten/ureq), [serde](https://serde.rs), [regex](https://github.com/rust-lang/regex), [dirs](https://github.com/dirs-dev/dirs-rs), [winresource](https://github.com/BenjaminRi/winresource), [Inno Setup](https://jrsoftware.org/isinfo.php) and [appimagetool](https://github.com/AppImage/appimagetool). The behaviour is inspired by FileBot and [FileBot Pro](https://github.com/davamudev/FileBot-Pro); no code from them is used.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The fonts in `assets/fonts/` keep their own licences.
