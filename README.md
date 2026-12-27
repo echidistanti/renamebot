@@ -114,7 +114,7 @@ Download from the **[latest release](https://github.com/echidistanti/renamebot/r
 **macOS without the *Open Anyway* step.** A file downloaded with `curl` in Terminal is not marked as coming from the internet, so macOS opens the app without asking. Put the version you want in `v` (it is in the release title) and run:
 
 ```sh
-v=0.3.0
+v=0.4.0
 curl -LO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
 ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
 ```
@@ -242,7 +242,7 @@ No accounts of its own, no telemetry, no update check. RenameBot connects to `ap
 
 **Not tried yet against the real service: downloading subtitles from OpenSubtitles.** Search, login and download are covered by tests against recorded answers, but I have not looked at a subtitle it fetched. A report is the most useful thing you can send me.
 
-**The window has just been rewritten**, from egui to GPUI, to look and work as before and to take dropped files on Wayland too. So far it has been driven by scripts on GitHub's machines: every screen compared with the old one on Linux, a film and a folder dragged onto it in a Wayland session (sway), its main screens looked at on Windows and its first one on macOS. Nobody has used it on a real desktop yet, and a drop has not been tried on Windows, macOS or X11.
+**The window was rewritten in 0.4.0**, from egui to GPUI, to look and work as before and to take dropped files on Wayland too. It has been driven by scripts on GitHub's machines: every screen compared with the old one on Linux, a film and a folder dragged onto it in a Wayland session (sway), its main screens looked at on Windows and its first one on macOS. Those scripts do not try a drop on Windows, macOS or X11.
 
 **macOS is the newest platform** and the least used so far. CI builds the app on Apple Silicon, runs Clippy and the tests there and starts the app.
 
@@ -326,8 +326,8 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/linux/build-appimage.sh 0.3.0  # on Linux, after cargo build --release: dist/RenameBot-0.3.0-x86_64.AppImage
-packaging/macos/build-app.sh 0.3.0       # on macOS, the same: dist/RenameBot-0.3.0-macos-arm64.zip
+packaging/linux/build-appimage.sh 0.4.0  # on Linux, after cargo build --release: dist/RenameBot-0.4.0-x86_64.AppImage
+packaging/macos/build-app.sh 0.4.0       # on macOS, the same: dist/RenameBot-0.4.0-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac the Xcode command line tools are enough. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
