@@ -280,6 +280,13 @@ Most often FUSE 2 is missing: install `libfuse2` (`libfuse2t64` on Ubuntu 24.04)
 </details>
 
 <details>
+<summary><b>The window stays black (Linux)</b></summary>
+
+Seen on a machine without a graphics card, with the software Vulkan driver of Ubuntu 22.04 (Mesa 23.2). Start RenameBot with OpenGL instead: `VK_DRIVER_FILES=/none RenameBot-….AppImage`.
+
+</details>
+
+<details>
 <summary><b>"TMDB key missing" next to a film</b></summary>
 
 Films need a TMDB key; add it in *Options*. Series do not.
