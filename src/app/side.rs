@@ -2,6 +2,7 @@
 //! metterli.
 
 use super::{App, GroupState, Pick, is_setup_error};
+use crate::icons::Glyph;
 use crate::skin;
 use crate::ui::{self, Entry, Icon, Kind, LINE, MUTED, STRONG, TEXT, col, muted, u};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -152,7 +153,7 @@ impl App {
                         s.child(ui::press(
                             ui::button(
                                 "search-again",
-                                tr(l, "search_again"),
+                                (Glyph::RotateCw, tr(l, "search_again")),
                                 Kind::Ghost,
                                 can_search,
                             ),
@@ -280,7 +281,12 @@ impl App {
                                 .min_w(u(60.0)),
                         )
                         .child(ui::press(
-                            ui::button("query-go", tr(l, "search"), Kind::Primary, true),
+                            ui::button(
+                                "query-go",
+                                (Glyph::Search, tr(l, "search")),
+                                Kind::Primary,
+                                true,
+                            ),
                             true,
                             None,
                             cx.listener(|app, _, window, cx| app.search_typed(window, cx)),
@@ -397,9 +403,9 @@ impl App {
             + gap
             + 150.0
             + gap
-            + ui::pill_width(tr(l, "preset_save_as"), 14.0, window, cx);
+            + ui::pill_width((Glyph::SavePen, tr(l, "preset_save_as")), 14.0, window, cx);
         if self.own_preset().is_some() {
-            width += gap + ui::pill_width(tr(l, "preset_delete"), 14.0, window, cx);
+            width += gap + ui::pill_width((Glyph::Trash, tr(l, "preset_delete")), 14.0, window, cx);
         }
         width.ceil()
     }
@@ -467,14 +473,24 @@ impl App {
                     .child(muted(tr(l, "preset")).flex_shrink_0())
                     .child(combo.w(u(150.0)).flex_shrink_0())
                     .child(ui::press(
-                        ui::button("save-as", tr(l, "preset_save_as"), Kind::Soft, true),
+                        ui::button(
+                            "save-as",
+                            (Glyph::SavePen, tr(l, "preset_save_as")),
+                            Kind::Soft,
+                            true,
+                        ),
                         true,
                         None,
                         cx.listener(|app, _, window, cx| app.name_preset(window, cx)),
                     ))
                     .when_some(own, |s, i| {
                         s.child(ui::press(
-                            ui::button("delete-preset", tr(l, "preset_delete"), Kind::Ghost, true),
+                            ui::button(
+                                "delete-preset",
+                                (Glyph::Trash, tr(l, "preset_delete")),
+                                Kind::Ghost,
+                                true,
+                            ),
                             true,
                             None,
                             cx.listener(move |app, _, _, cx| {
@@ -495,7 +511,12 @@ impl App {
                             ui::field(&self.inputs.preset, tr(l, "preset_name"), false).w(u(170.0)),
                         )
                         .child(ui::press(
-                            ui::button("save-preset", tr(l, "save"), Kind::Primary, ok),
+                            ui::button(
+                                "save-preset",
+                                (Glyph::Save, tr(l, "save")),
+                                Kind::Primary,
+                                ok,
+                            ),
                             ok,
                             None,
                             cx.listener(|app, _, window, cx| app.save_preset(window, cx)),

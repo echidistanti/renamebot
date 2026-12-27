@@ -4,10 +4,11 @@
 #![allow(dead_code)]
 
 use crate::brand;
+use crate::icons::Glyph;
 #[allow(unused_imports)]
 pub use gpui_kit::base::A11yDisabledExt;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Theme, ThemeMode, TitleBar,
+    ActiveTheme as _, Disableable as _, Icon, Theme, ThemeMode, TitleBar,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
@@ -421,21 +422,79 @@ pub enum Kind {
     Danger,
 }
 
+/// What a button shows: its words, with the icon of what it does before them when there is one. `"Cancel"` and
+/// `(Glyph::Trash, "Delete")` both make one.
+#[derive(Clone)]
+pub struct Face {
+    glyph: Option<Glyph>,
+    pub text: SharedString,
+}
+
+impl From<&'static str> for Face {
+    fn from(text: &'static str) -> Self {
+        Face {
+            glyph: None,
+            text: text.into(),
+        }
+    }
+}
+
+impl<T: Into<SharedString>> From<(Glyph, T)> for Face {
+    fn from((glyph, text): (Glyph, T)) -> Self {
+        Face {
+            glyph: Some(glyph),
+            text: text.into(),
+        }
+    }
+}
+
+impl Face {
+    /// A little taller than the letters, so the strokes stay as strong as theirs.
+    fn glyph_size(text_size: f32) -> f32 {
+        (text_size * 1.15).round()
+    }
+
+    fn glyph_gap(text_size: f32) -> f32 {
+        (text_size * 0.45).round()
+    }
+
+    /// The width the icon adds to that of the words.
+    pub fn glyph_width(&self, text_size: f32) -> f32 {
+        self.glyph.map_or(0.0, |_| {
+            Self::glyph_size(text_size) + Self::glyph_gap(text_size)
+        })
+    }
+
+    /// The icon takes the colour of the words, and no height of its own: a button is as tall with it as without.
+    pub fn draw(self, text_size: f32) -> Div {
+        let glyph = self.glyph.map(|g| {
+            Icon::new(g)
+                .size(u(Self::glyph_size(text_size)))
+                .my(u(-2.0))
+        });
+        h_flex()
+            .gap(u(Self::glyph_gap(text_size)))
+            .text_size(u(text_size))
+            .children(glyph)
+            .child(self.text)
+    }
+}
+
 /// A rounded button. `text_size` lets the main action be bigger. The caller adds `.on_click`, `.tooltip`, `.disabled`.
 pub fn pill(
     id: impl Into<ElementId>,
-    text: impl Into<SharedString>,
+    face: impl Into<Face>,
     kind: Kind,
     text_size: f32,
     cx: &App,
 ) -> Button {
-    let text: SharedString = text.into();
+    let face: Face = face.into();
     let button = Button::new(id)
-        .accessibility_label(text.clone())
+        .accessibility_label(face.text.clone())
         .rounded(ButtonRounded::Size(px(999.0)))
         .h(u(text_size * 2.2))
         .px(u(text_size * 0.95))
-        .child(div().text_size(u(text_size)).child(text));
+        .child(face.draw(text_size));
     match kind {
         Kind::Primary => button.primary(),
         Kind::Soft => button.secondary(),
@@ -451,13 +510,8 @@ pub fn pill(
 }
 
 /// A button for the usual size of text.
-pub fn button(
-    id: impl Into<ElementId>,
-    text: impl Into<SharedString>,
-    kind: Kind,
-    cx: &App,
-) -> Button {
-    pill(id, text, kind, T_BODY, cx)
+pub fn button(id: impl Into<ElementId>, face: impl Into<Face>, kind: Kind, cx: &App) -> Button {
+    pill(id, face, kind, T_BODY, cx)
 }
 
 /// A plain line of the window's text in the given size and colour.

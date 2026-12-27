@@ -5,6 +5,7 @@ use super::side::{CARD_EDGES, chosen};
 use super::window::{bottom_bar, name_of};
 use super::{App, LANGS, SubState, is_setup_error};
 use crate::brand;
+use crate::icons::Glyph;
 use crate::skin;
 use crate::ui::{self, DANGER, Entry, Kind, LINE, MUTED, STRONG, SUCCESS, TEXT, col, muted, u};
 use gpui_kit::component::{h_flex, v_flex};
@@ -246,7 +247,7 @@ impl App {
             .child(ui::press(
                 ui::pill(
                     "sub-search",
-                    tr(l, "sub_search"),
+                    (Glyph::Search, tr(l, "sub_search")),
                     Kind::Soft,
                     15.0,
                     can_search,
@@ -259,7 +260,13 @@ impl App {
                 }),
             ))
             .child(ui::press(
-                ui::pill("sub-get", label, Kind::Primary, 16.0, can_get),
+                ui::pill(
+                    "sub-get",
+                    (Glyph::Download, label),
+                    Kind::Primary,
+                    16.0,
+                    can_get,
+                ),
                 can_get,
                 Some(tr(l, "tip_sub_download").into()),
                 cx.listener(|app, _, _, cx| {

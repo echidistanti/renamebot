@@ -343,7 +343,7 @@ On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontco
 | Path | Contents |
 | --- | --- |
 | `src/main.rs`, `app.rs`, `app/` | the window: its state and the work behind it; its screens, one file per region, the shortcuts and the tests that drive it |
-| `src/ui.rs`, `skin.rs`, `brand.rs` | the controls and icons; colours and title bar shared with my other apps; the accent colour and the mark (GPUI) |
+| `src/ui.rs`, `icons.rs`, `skin.rs`, `brand.rs` | the controls; the icons in the buttons; colours and title bar shared with my other apps; the accent colour and the mark (GPUI) |
 | `src/template.rs`, `mask.rs`, `guess.rs` | name formats, masks, recognising names |
 | `src/plan.rs`, `ops.rs` | the preview and its conflicts; moving, copying, linked files, undo history |
 | `src/metadata.rs`, `subs.rs`, `http.rs` | TMDB and TVmaze; OpenSubtitles; HTTP with the disk cache |
@@ -362,7 +362,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. Film an
 
 Series data from [TVmaze](https://www.tvmaze.com), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Subtitles from [OpenSubtitles.com](https://www.opensubtitles.com).
 
-The window is built with [GPUI](https://github.com/zed-industries/gpui), from the makers of Zed, and [GPUI Kit](https://github.com/longbridge/gpui-kit) by Longbridge, both under the Apache License 2.0. It carries two fonts, each with its licence in `assets/fonts/`: [Ubuntu](https://design.ubuntu.com/font) Light, used on Linux (Ubuntu Font Licence 1.0), and [Hack](https://sourcefoundry.org/hack/) (MIT and Bitstream Vera licences).
+The window is built with [GPUI](https://github.com/zed-industries/gpui), from the makers of Zed, and [GPUI Kit](https://github.com/longbridge/gpui-kit) by Longbridge, both under the Apache License 2.0; the icons in the buttons are from [Lucide](https://lucide.dev) (ISC). It carries two fonts, each with its licence in `assets/fonts/`: [Ubuntu](https://design.ubuntu.com/font) Light, used on Linux (Ubuntu Font Licence 1.0), and [Hack](https://sourcefoundry.org/hack/) (MIT and Bitstream Vera licences).
 
 Built also with [rfd](https://github.com/PolyMeilex/rfd), [ureq](https://github.com/algesten/ureq), [serde](https://serde.rs), [regex](https://github.com/rust-lang/regex), [dirs](https://github.com/dirs-dev/dirs-rs), [winresource](https://github.com/BenjaminRi/winresource), [Inno Setup](https://jrsoftware.org/isinfo.php) and [appimagetool](https://github.com/AppImage/appimagetool). The behaviour is inspired by FileBot and [FileBot Pro](https://github.com/davamudev/FileBot-Pro); no code from them is used.
 
