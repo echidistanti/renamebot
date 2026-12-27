@@ -345,7 +345,7 @@ fn i_percorsi_si_incollano_nell_elenco_e_il_testo_nel_campo(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn chiudere_la_finestra_dal_sistema_salva_la_maschera(cx: &mut TestAppContext) {
     let l = Lang::En;
-    let mut stage = Stage::new(cx, l, &[]);
+    let mut stage = Stage::new(cx, l, &[FILMS[0]]);
     let path = stage.dir.path().join("config.json");
     let app = stage.app.clone();
     let to = path.clone();
