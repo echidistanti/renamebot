@@ -114,7 +114,7 @@ Download from the **[latest release](https://github.com/echidistanti/renamebot/r
 **macOS without the *Open Anyway* step.** A file downloaded with `curl` in Terminal is not marked as coming from the internet, so macOS opens the app without asking. Put the version you want in `v` (it is in the release title) and run:
 
 ```sh
-v=0.4.0
+v=0.4.1
 curl -LO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
 ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
 ```
@@ -326,8 +326,8 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/linux/build-appimage.sh 0.4.0  # on Linux, after cargo build --release: dist/RenameBot-0.4.0-x86_64.AppImage
-packaging/macos/build-app.sh 0.4.0       # on macOS, the same: dist/RenameBot-0.4.0-macos-arm64.zip
+packaging/linux/build-appimage.sh 0.4.1  # on Linux, after cargo build --release: dist/RenameBot-0.4.1-x86_64.AppImage
+packaging/macos/build-app.sh 0.4.1       # on macOS, the same: dist/RenameBot-0.4.1-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac the Xcode command line tools are enough. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
