@@ -55,11 +55,13 @@ jobs:
           path: dist/*
 
   macos:
-    runs-on: macos-latest
+    # Il Mac mini di casa, registrato come runner di questo repository: deve essere acceso e con la sessione aperta.
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v5
+      - name: The Rust of this Mac
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
       - run: cargo build --release
       - run: packaging/macos/build-app.sh "${TAG#v}" target/release/renamebot dist
       - uses: actions/upload-artifact@v4
