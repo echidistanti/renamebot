@@ -66,16 +66,27 @@ jobs:
           path: target/release/renamebot.exe
           retention-days: 7
 
-  # Apple Silicon: clippy e test, poi l'app impacchettata e avviata; restano per una settimana lo zip, da provare, e
-  # una schermata della finestra.
+  # Apple Silicon: clippy e test, poi l'app impacchettata e avviata; lo zip resta per una settimana, da
+  # provare. Niente schermata: mostrerebbe lo schermo di chi sta usando il Mac.
   macos:
-    runs-on: macos-latest
+    # The Mac mini at home. Never for a pull request from a fork: it would run a stranger's code there.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v5
+      - name: The Rust of this Mac, and a home of its own for the run
+        # What the tests and the app write must not reach the settings of who uses this Mac.
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          {
+            echo "CARGO_HOME=$HOME/.cargo"
+            echo "RUSTUP_HOME=$HOME/.rustup"
+            echo "HOME=$RUNNER_TEMP/home"
+          } >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: cargo build --release
@@ -88,7 +99,6 @@ jobs:
           "$RUNNER_TEMP/app/RenameBot.app/Contents/MacOS/renamebot" &
           pid=$!
           sleep 15
-          screencapture -x "$RUNNER_TEMP/window.png" || true
           kill -0 "$pid"
           kill "$pid"
       - uses: actions/upload-artifact@v4
@@ -96,10 +106,3 @@ jobs:
           name: renamebot-macos-arm64
           path: dist/*.zip
           retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: macos-screenshot
-          path: ${{ runner.temp }}/window.png
-          retention-days: 7
-          if-no-files-found: ignore
