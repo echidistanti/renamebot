@@ -1,6 +1,7 @@
 //! La finestra intera: barra del titolo, barra in alto, schede, elenco vuoto, avviso e barre in basso.
 
 use super::{App, Busy, Pick, SubState, View, file_name, is_video, keys};
+use crate::icons::Glyph;
 use crate::ui::{self, Kind, LINE, MUTED, PANEL, SUCCESS, TEXT, WARN, col, muted, u};
 use crate::{brand, skin};
 use gpui_kit::component::{h_flex, native_menu::NativeMenu, v_flex, window_paddings};
@@ -141,13 +142,25 @@ impl App {
             .border_b_1()
             .border_color(col(LINE))
             .child(ui::press(
-                ui::pill("add-files", tr(l, "add_files"), Kind::Soft, 15.0, idle),
+                ui::pill(
+                    "add-files",
+                    (Glyph::FilePlus, tr(l, "add_files")),
+                    Kind::Soft,
+                    15.0,
+                    idle,
+                ),
                 idle,
                 Some(tr(l, "tip_add_files").into()),
                 cx.listener(|app, _, _, cx| app.pick(Pick::Files, cx)),
             ))
             .child(ui::press(
-                ui::pill("add-folder", tr(l, "add_folder"), Kind::Soft, 15.0, idle),
+                ui::pill(
+                    "add-folder",
+                    (Glyph::FolderPlus, tr(l, "add_folder")),
+                    Kind::Soft,
+                    15.0,
+                    idle,
+                ),
                 idle,
                 Some(tr(l, "tip_add_folder").into()),
                 cx.listener(|app, _, _, cx| app.pick(Pick::Folder, cx)),
@@ -157,8 +170,14 @@ impl App {
                 div()
                     .relative()
                     .child(ui::press(
-                        ui::pill("options", tr(l, "options"), kind, 15.0, true)
-                            .aria_expanded(self.show_options),
+                        ui::pill(
+                            "options",
+                            (Glyph::Settings, tr(l, "options")),
+                            kind,
+                            15.0,
+                            true,
+                        )
+                        .aria_expanded(self.show_options),
                         true,
                         Some(tr(l, "tip_options").into()),
                         cx.listener(|app, _, _, cx| {
@@ -222,7 +241,7 @@ impl App {
             .when(n > 0, |s| {
                 s.child(muted(format!("{n} {}", files_word(l, n))))
                     .child(ui::press(
-                        ui::button("clear", tr(l, "clear"), Kind::Soft, idle),
+                        ui::button("clear", (Glyph::ListX, tr(l, "clear")), Kind::Soft, idle),
                         idle,
                         None,
                         cx.listener(|app, _, window, cx| app.ask_clear(window, cx)),
@@ -265,13 +284,12 @@ impl App {
                     .child(ui::space(20.0))
                     .child(
                         h_flex()
-                            .w(u(300.0))
                             .h(u(40.0))
                             .gap(u(8.0))
                             .child(ui::press(
                                 ui::pill(
                                     "empty-files",
-                                    tr(l, "add_files"),
+                                    (Glyph::FilePlus, tr(l, "add_files")),
                                     Kind::Primary,
                                     15.0,
                                     true,
@@ -283,7 +301,7 @@ impl App {
                             .child(ui::press(
                                 ui::pill(
                                     "empty-folder",
-                                    tr(l, "add_folder"),
+                                    (Glyph::FolderPlus, tr(l, "add_folder")),
                                     Kind::Soft,
                                     15.0,
                                     true,
@@ -333,10 +351,10 @@ impl App {
         let undo = self.undo_label();
         let can_undo = idle && undo.is_some();
         let undo = undo.unwrap_or_else(|| tr(l, "undo").to_string());
-        let verb = if self.config.action == Action::Move {
-            "do_rename"
+        let (glyph, verb) = if self.config.action == Action::Move {
+            (Glyph::TextCursorInput, "do_rename")
         } else {
-            "do_copy"
+            (Glyph::Copy, "do_copy")
         };
         let label = if ready > 0 {
             format!("{} {ready} {}", tr(l, verb), files_word(l, ready))
@@ -356,7 +374,7 @@ impl App {
         let can_run = idle && ready > 0;
         bottom_bar()
             .child(ui::press(
-                ui::pill("undo", undo, Kind::Soft, 14.0, can_undo),
+                ui::pill("undo", (Glyph::Undo2, undo), Kind::Soft, 14.0, can_undo),
                 can_undo,
                 Some(tr(l, "tip_undo").into()),
                 cx.listener(|app, _, _, cx| {
@@ -373,7 +391,7 @@ impl App {
             )
             // L'azione della finestra sta in basso a destra, dove l'occhio arriva per ultimo.
             .child(ui::press(
-                ui::pill("run", label, Kind::Primary, 16.0, can_run),
+                ui::pill("run", (glyph, label), Kind::Primary, 16.0, can_run),
                 can_run,
                 Some(tr(l, "tip_rename").into()),
                 cx.listener(|app, _, _, cx| {
@@ -458,7 +476,12 @@ impl App {
                         )
                         .when(subs, |s| {
                             s.child(ui::press(
-                                ui::button("next-subs", tr(l, "sub_search"), Kind::Soft, true),
+                                ui::button(
+                                    "next-subs",
+                                    (Glyph::Search, tr(l, "sub_search")),
+                                    Kind::Soft,
+                                    true,
+                                ),
                                 true,
                                 None,
                                 cx.listener(|app, _, _, cx| {
@@ -475,7 +498,12 @@ impl App {
                         })
                         .when(next, |s| {
                             s.child(ui::press(
-                                ui::button("next-clear", tr(l, "clear"), Kind::Soft, true),
+                                ui::button(
+                                    "next-clear",
+                                    (Glyph::ListX, tr(l, "clear")),
+                                    Kind::Soft,
+                                    true,
+                                ),
                                 true,
                                 None,
                                 cx.listener(|app, _, window, cx| app.ask_clear(window, cx)),

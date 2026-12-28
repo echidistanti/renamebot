@@ -5,6 +5,7 @@ use super::keys::{self, ApplyEdit};
 use super::options::form_row;
 use super::window::name_of;
 use super::{App, info_from_name};
+use crate::icons::Glyph;
 use crate::skin;
 use crate::ui::{self, DANGER, Kind, muted, u};
 use gpui_kit::component::{FocusTrapElement as _, h_flex, v_flex};
@@ -217,7 +218,12 @@ impl App {
                     .flex_grow(1.0)
                     .when(self.overrides.contains_key(&path), |s| {
                         s.child(ui::press(
-                            ui::button("reset", tr(l, "reset"), Kind::Ghost, true),
+                            ui::button(
+                                "reset",
+                                (Glyph::RotateCcw, tr(l, "reset")),
+                                Kind::Ghost,
+                                true,
+                            ),
                             true,
                             None,
                             cx.listener(|app, _, window, cx| {
@@ -241,7 +247,12 @@ impl App {
                         }),
                     ))
                     .child(ui::press(
-                        ui::button("apply-edit", tr(l, "apply_edit"), Kind::Primary, ok),
+                        ui::button(
+                            "apply-edit",
+                            (Glyph::Check, tr(l, "apply_edit")),
+                            Kind::Primary,
+                            ok,
+                        ),
                         ok,
                         None,
                         cx.listener(|app, _, window, cx| app.apply_edit(window, cx)),
@@ -281,7 +292,12 @@ impl App {
                         }),
                     ))
                     .child(ui::press(
-                        ui::button("confirm-clear", tr(l, "clear"), Kind::Primary, true),
+                        ui::button(
+                            "confirm-clear",
+                            (Glyph::ListX, tr(l, "clear")),
+                            Kind::Primary,
+                            true,
+                        ),
                         true,
                         None,
                         cx.listener(|app, _, window, cx| {

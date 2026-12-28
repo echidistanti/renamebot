@@ -2,6 +2,7 @@
 
 mod app;
 mod brand;
+mod icons;
 mod skin;
 mod ui;
 
@@ -19,7 +20,7 @@ fn main() {
     // File e cartelle passati da riga di comando, come quando il sistema li apre con questo programma.
     let open: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(Into::into).collect();
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(icons::AppAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
             ui::apply(1.0, cx);

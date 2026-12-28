@@ -1,9 +1,10 @@
 //! I controlli della finestra con le misure di RenameBot: altezze, margini e forme sono quelle di sempre.
 //! Colori e barra del titolo vengono da `skin.rs`, comune a Stiva e Pressa; qui sta ciò che RenameBot ha di suo.
-//! Le icone sono disegnate con linee e forme, quindi non dipendono dai glifi del font.
+//! Le icone sono disegnate con linee e forme, quindi non dipendono dai glifi del font; quelle accanto al testo dei
+//! pulsanti vengono da `icons.rs`.
 
 use crate::brand;
-use crate::skin::{self, A11yDisabledExt as _, HOVER, ON_ACCENT, line};
+use crate::skin::{self, A11yDisabledExt as _, Face, HOVER, ON_ACCENT, line};
 pub use crate::skin::{
     BG, CARD, DANGER, FIELD, LINE, MUTED, PANEL, SUCCESS, TEXT, WARN, col, control, u,
 };
@@ -221,12 +222,12 @@ pub enum Kind {
 /// Pulsante arrotondato. `size` è la dimensione del testo, così l'azione principale può essere più grande.
 pub fn pill(
     id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
+    face: impl Into<Face>,
     kind: Kind,
     size: f32,
     enabled: bool,
 ) -> Stateful<Div> {
-    let label: SharedString = label.into();
+    let face: Face = face.into();
     let (ink, bg, hover) = match kind {
         Kind::Primary => (
             ON_ACCENT,
@@ -246,7 +247,7 @@ pub fn pill(
     } else {
         col(FIELD).opacity(0.0)
     };
-    control(id, Role::Button, label.clone(), enabled)
+    control(id, Role::Button, face.text.clone(), enabled)
         .flex_shrink_0()
         .flex()
         .items_center()
@@ -274,22 +275,23 @@ pub fn pill(
         })
         // Un pulsante spento quasi si confonde col fondo: si vede che c'è, non che si può premere.
         .when(!enabled, |s| s.opacity(0.235))
-        .child(label)
+        .child(face.draw(size))
 }
 
 /// Pulsante per il testo di dimensione normale.
 pub fn button(
     id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
+    face: impl Into<Face>,
     kind: Kind,
     enabled: bool,
 ) -> Stateful<Div> {
-    pill(id, label, kind, 14.0, enabled)
+    pill(id, face, kind, 14.0, enabled)
 }
 
-/// Quanto è largo un pulsante di quel testo.
-pub fn pill_width(label: &str, size: f32, window: &Window, cx: &App) -> f32 {
-    text_width(label, size, window, cx) + size * 0.95 * 2.0
+/// Quanto è largo un pulsante con quel testo, e l'icona se c'è.
+pub fn pill_width(face: impl Into<Face>, size: f32, window: &Window, cx: &App) -> f32 {
+    let face: Face = face.into();
+    text_width(&face.text, size, window, cx) + face.glyph_width(size) + size * 0.95 * 2.0
 }
 
 /// Una scheda: testo senza capsula, sottolineato d'accento quando è quella aperta, così non si confonde con i
