@@ -4,6 +4,7 @@ pub mod fsx;
 pub mod guess;
 pub mod http;
 pub mod i18n;
+pub mod look;
 pub mod mask;
 pub mod metadata;
 pub mod ops;

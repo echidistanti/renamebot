@@ -25,7 +25,7 @@ Preview first, undo any time, subtitles included. Written in Rust.</p>
 | | RenameBot 0.4.1 |
 | --- | --- |
 | **Windows, installer (recommended)** | [RenameBot-0.4.1-setup.exe](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-setup.exe) |
-| **Windows, portable** | [RenameBot-0.4.1-windows-x64.zip](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-windows-x64.zip) |
+| **Windows, portable** | [RenameBot-0.4.1-windows-x64.7z](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-windows-x64.7z) |
 | **Linux, AppImage** | [RenameBot-0.4.1-x86_64.AppImage](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-x86_64.AppImage) |
 | **macOS, Apple Silicon** | [RenameBot-0.4.1-macos-arm64.zip](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-macos-arm64.zip) |
 
@@ -60,7 +60,7 @@ Drop a season or a folder of films on the window. The current names are on the l
 <p align="center">
   <img src="docs/query.png" width="48%" alt="Twin Peaks searched again with a title typed by hand, next to the other series">
   &nbsp;
-  <img src="docs/options.png" width="48%" alt="The Options panel: languages, series database, TMDB and OpenSubtitles keys">
+  <img src="docs/options.png" width="48%" alt="The Options panel: appearance and colour, languages, series database, TMDB and OpenSubtitles keys">
 </p>
 
 <sub>Screenshots are taken on Linux, with made-up file names. The window looks the same on Windows; on macOS it keeps the system's frame and buttons.</sub>
@@ -84,7 +84,7 @@ Media servers want films and episodes named and filed in a precise way; download
 | System | File | How |
 | --- | --- | --- |
 | **Windows** | `RenameBot-<version>-setup.exe` | Installer: for all users or just for you, Start menu entry, optional desktop shortcut. Uninstalling keeps your settings and undo history. |
-| | `RenameBot-<version>-windows-x64.zip` | Portable: a single `renamebot.exe`. |
+| | `RenameBot-<version>-windows-x64.7z` | Portable: a single `renamebot.exe`. Windows 11 opens the archive by itself, Windows 10 needs [7-Zip](https://www.7-zip.org). |
 | **Linux** | `RenameBot-<version>-x86_64.AppImage` | One file: `chmod +x` it and run it; nothing is installed. It carries its update information (`gh-releases-zsync`), so Gear Lever, AppImageUpdate and similar tools tell you when a newer release is out and download only what changed, reading the `.zsync` file beside it on the release. |
 | **macOS** | `RenameBot-<version>-macos-arm64.zip` | `RenameBot.app` for Apple Silicon (M1 and later). Unzip it and move `RenameBot.app` to *Applications*. It has no Apple developer signature, so the first start is refused: open *System Settings → Privacy & Security*, scroll to the line about RenameBot and press *Open Anyway*, once for each version. There is no update notice on macOS. |
 
@@ -133,6 +133,8 @@ The left column follows the work: what the files are, how to name them, where to
 | `Esc` | close *Options*, the pencil dialog or the title search |
 | `Enter` | in the pencil dialog, apply |
 | `Tab` | move between controls; a button with the focus has a teal ring |
+
+*Appearance* follows the system, light or dark, and changes along with it; *Light* and *Dark* keep the window as you want it. *Colour* picks the accent from seven: teal, which is RenameBot's own, blue, violet, magenta, red, green and graphite.
 
 *Options* saves every change as you make it and closes with ✕, `Esc`, `Ctrl+,` or a click outside. Changing the TMDB key, the series database or the title language searches again by itself.
 
@@ -215,7 +217,7 @@ Free OpenSubtitles accounts have a daily download limit; RenameBot says so when 
 | `src/template.rs`, `mask.rs`, `guess.rs` | name formats, masks, recognising names |
 | `src/plan.rs`, `ops.rs` | the preview and its conflicts; moving, copying, linked files, undo history |
 | `src/metadata.rs`, `subs.rs`, `http.rs` | TMDB and TVmaze; OpenSubtitles; HTTP with the disk cache |
-| `src/config.rs`, `i18n.rs`, `error.rs`, `fsx.rs` | settings and presets; every text in Italian and English; errors; safe file writes |
+| `src/config.rs`, `look.rs`, `i18n.rs`, `error.rs`, `fsx.rs` | settings and presets; light or dark, and the accents; every text in Italian and English; errors; safe file writes |
 | `assets/`, `docs/` | the icon (SVG source, PNG, ICO) and the fonts; screenshots |
 | `packaging/`, `build.rs` | Inno Setup script; the AppImage script and desktop entry; the Mac app script and `Info.plist`; the exe icon |
 | `.github/` | CI, release and screenshot workflows; the script that drives the screenshots |
@@ -229,8 +231,8 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/linux/build-appimage.sh 0.4.1  # on Linux, after cargo build --release: dist/RenameBot-0.4.1-x86_64.AppImage
-packaging/macos/build-app.sh 0.4.1       # on macOS, the same: dist/RenameBot-0.4.1-macos-arm64.zip
+packaging/linux/build-appimage.sh 0.5.0  # on Linux, after cargo build --release: dist/RenameBot-0.5.0-x86_64.AppImage
+packaging/macos/build-app.sh 0.5.0       # on macOS, the same: dist/RenameBot-0.5.0-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac the Xcode command line tools are enough. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
@@ -238,7 +240,7 @@ On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontco
 **GitHub does the heavy lifting.**
 
 - `ci.yml` runs Clippy and the tests on Linux, Windows and macOS on every pull request and every push to `main`. It also builds the AppImage, the Windows exe and the Mac app as a release does, starts the AppImage and the Mac app, and keeps all three for a week as artifacts.
-- `release.yml` (*Actions → Release → Run workflow*, with the version) builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on Windows, the AppImage with its `.zsync` file on Ubuntu 22.04, and the Mac app on an Apple Silicon runner, and attaches everything to a draft release. Publishing the draft creates the tag.
+- `release.yml` (*Actions → Release → Run workflow*, with the version) builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the 7z on Windows, the AppImage with its `.zsync` file on Ubuntu 22.04, and the Mac app on an Apple Silicon runner, and attaches everything to a draft release. Publishing the draft creates the tag.
 - `screenshots.yml` (*Actions → Screenshots → Run workflow*) starts RenameBot on a virtual display with made-up files, drives it with `xdotool` through `.github/screenshots.sh`, and keeps the images for a week, ready to copy into `docs/`.
 
 ## Contributing

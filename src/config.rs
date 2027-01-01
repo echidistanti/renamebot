@@ -3,6 +3,7 @@
 
 use crate::fsx::write_atomic;
 use crate::i18n::Lang;
+use crate::look::{Accent, Mode};
 use crate::ops::Action;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -89,6 +90,9 @@ pub struct Config {
     pub os_password: String,
     /// Stato dell'interfaccia, ripreso al riavvio.
     pub ui_lang: Lang,
+    /// Chiaro, scuro o come il sistema, e il colore d'accento.
+    pub mode: Mode,
+    pub accent: Accent,
     pub mask: String,
     pub fmt_episode: String,
     pub fmt_movie: String,
@@ -118,6 +122,8 @@ impl Default for Config {
             os_username: String::new(),
             os_password: String::new(),
             ui_lang: Lang::It,
+            mode: Mode::System,
+            accent: Accent::default(),
             mask: String::new(),
             fmt_episode: builtin_presets()[0].episode.clone(),
             fmt_movie: builtin_presets()[0].movie.clone(),
@@ -200,6 +206,7 @@ mod tests {
         assert_eq!(l.tmdb_key, "x");
         assert_eq!(l.meta_lang, "it");
         assert_eq!(l.ui_lang, Lang::En);
+        assert_eq!((l.mode, l.accent), (Mode::System, Accent::Teal));
         assert_eq!(
             l.fmt_episode,
             builtin_presets()[0].episode,

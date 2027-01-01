@@ -23,7 +23,7 @@ impl App {
     pub(super) fn status_look(
         &self,
         s: &Status,
-    ) -> (String, u32, &'static str, Option<&'static str>) {
+    ) -> (String, ui::Ink, &'static str, Option<&'static str>) {
         let l = self.lang();
         match s {
             Status::Ok => (tr(l, "st_ok").into(), SUCCESS, "tip_ok", None),
@@ -187,7 +187,7 @@ impl App {
 
         // Per un file da rivedere il rigo piccolo è tutto per il rimedio, che così non si taglia; la cartella resta
         // nel suggerimento, insieme al testo intero.
-        let mut parts: Vec<(String, u32)> = Vec::new();
+        let mut parts: Vec<(String, ui::Ink)> = Vec::new();
         let mut whole: Vec<String> = Vec::new();
         if let Some(h) = fix.map(|f| tr(l, f)) {
             parts.push((h.to_string(), color));
@@ -205,7 +205,7 @@ impl App {
             whole.push(tr(l, "manual").to_string());
         }
         let mut line = String::new();
-        let mut marks: Vec<(Range<usize>, u32)> = Vec::new();
+        let mut marks: Vec<(Range<usize>, ui::Ink)> = Vec::new();
         for (text, color) in parts {
             if !line.is_empty() {
                 line.push_str(" · ");

@@ -4,9 +4,9 @@
 //! pulsanti vengono da `icons.rs`.
 
 use crate::brand;
-use crate::skin::{self, A11yDisabledExt as _, Face, HOVER, ON_ACCENT, line};
+use crate::skin::{self, A11yDisabledExt as _, Face, HOVER, ON_ACCENT, WRITE, line, mix};
 pub use crate::skin::{
-    BG, CARD, DANGER, FIELD, LINE, MUTED, PANEL, SUCCESS, TEXT, WARN, col, control, u,
+    BG, CARD, DANGER, FIELD, Ink, LINE, MUTED, PANEL, STRONG, SUCCESS, TEXT, WARN, col, control, u,
 };
 use gpui_kit::base::{Popover, SelectableText};
 use gpui_kit::component::input::{Copy, Cut, Input, InputState, Paste, Textarea, TextareaState};
@@ -23,15 +23,14 @@ use gpui_kit::{
     linear_gradient, point, px, size,
 };
 use renamebot::i18n::{Lang, tr};
+use renamebot::look::{Accent, Mode};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
 
 /// Contorno leggero di caselle, campi e menu a tendina: si vedono anche sul fondo delle card.
-const EDGE: u32 = 0x4a4f54;
-/// Un testo in evidenza: più chiaro, non più spesso.
-pub const STRONG: u32 = 0xffffff;
+const EDGE: Ink = Ink::Pair(0x4a4f54, 0xa9aeb3);
 
 /// Quanto è alta una riga di testo rispetto al suo corpo: dipende dal font del sistema (vedi `fonts`).
 const ROW_RATIO: f32 = if cfg!(windows) {
@@ -69,8 +68,8 @@ pub fn fonts(cx: &mut App) {
 }
 
 /// I colori comuni, più i pochi che RenameBot ha diversi. `zoom` 1.0 è il 100%.
-pub fn apply(zoom: f32, cx: &mut App) {
-    skin::apply(zoom, cx);
+pub fn apply(mode: Mode, accent: Accent, zoom: f32, cx: &mut App) {
+    skin::apply(mode, accent, zoom, cx);
     Theme::update(cx, |t| {
         t.input = col(EDGE);
         t.selection = col(brand::ACCENT_DIM);
@@ -109,12 +108,12 @@ pub fn code_width(text: &str) -> f32 {
 }
 
 /// Un testo in una riga alta come vuole il suo corpo.
-pub fn text(s: impl Into<SharedString>, size: f32, color: u32) -> Div {
+pub fn text(s: impl Into<SharedString>, size: f32, color: Ink) -> Div {
     let s: SharedString = s.into();
     sized(size, color).child(s)
 }
 
-fn sized(size: f32, color: u32) -> Div {
+fn sized(size: f32, color: Ink) -> Div {
     div()
         .text_size(u(size))
         .line_height(u(row_height(size)))
@@ -142,8 +141,8 @@ pub fn copyable(
     id: impl Into<ElementId>,
     s: impl Into<SharedString>,
     size: f32,
-    color: u32,
-    marks: Vec<(Range<usize>, u32)>,
+    color: Ink,
+    marks: Vec<(Range<usize>, Ink)>,
 ) -> Div {
     let marks = marks
         .into_iter()
@@ -382,7 +381,7 @@ pub fn checkbox(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
     label: impl Into<SharedString>,
-    ink: u32,
+    ink: Ink,
     checked: bool,
 ) -> Stateful<Div> {
     let label: SharedString = label.into();
@@ -430,7 +429,7 @@ pub fn checkbox(
 }
 
 /// Un riquadro arrotondato per un blocco della finestra; `edge` è il suo contorno.
-pub fn card(edge: u32) -> Div {
+pub fn card(edge: Ink) -> Div {
     v_flex()
         .w_full()
         .p(u(14.0))
@@ -452,16 +451,17 @@ pub fn floating(width: f32) -> Div {
 }
 
 /// Il fondo di un'etichetta colorata: il suo colore diluito nel fondo della finestra.
-fn wash(color: u32) -> u32 {
-    let mix = |shift: u32| {
-        let (a, b) = ((BG >> shift) & 0xff, (color >> shift) & 0xff);
-        ((a as f32 * 0.82 + b as f32 * 0.18) as u32) << shift
+fn wash(color: Ink) -> Ink {
+    let (ground, part) = if skin::is_dark() {
+        (BG, 0.18)
+    } else {
+        (CARD, 0.14)
     };
-    mix(16) | mix(8) | mix(0)
+    Ink::Hex(mix(ground.hex(), color.hex(), part))
 }
 
 /// Una breve etichetta su una capsula colorata: lo stato di un file, un conteggio.
-pub fn chip(label: impl Into<SharedString>, color: u32) -> Div {
+pub fn chip(label: impl Into<SharedString>, color: Ink) -> Div {
     text(label, 12.5, color)
         .flex_shrink_0()
         .px(u(9.0))
@@ -475,11 +475,11 @@ pub fn chip(label: impl Into<SharedString>, color: u32) -> Div {
 pub fn chip_toggle(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
-    color: u32,
+    color: Ink,
     on: bool,
 ) -> Stateful<Div> {
     let label: SharedString = label.into();
-    // Accesa è piena, col testo scuro: si distingue dal passaggio del puntatore, che dà solo il contorno.
+    // Accesa è piena, col testo del colore del fondo: si distingue dal passaggio del puntatore, che dà solo il contorno.
     let (bg, ink) = if on {
         (color, BG)
     } else {
@@ -517,7 +517,7 @@ pub enum Icon {
 const ICON_STROKE: f32 = 1.5;
 
 /// Un'icona larga `size`, spezzate su una griglia 16×16 con le estremità libere tonde.
-pub fn icon(icon: Icon, size: f32, color: u32) -> impl IntoElement {
+pub fn icon(icon: Icon, size: f32, color: Ink) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |b, _, window, _| draw_icon(b, window, icon, color),
@@ -526,7 +526,7 @@ pub fn icon(icon: Icon, size: f32, color: u32) -> impl IntoElement {
     .size(u(size))
 }
 
-fn draw_icon(b: Bounds<Pixels>, window: &mut Window, icon: Icon, color: u32) {
+fn draw_icon(b: Bounds<Pixels>, window: &mut Window, icon: Icon, color: Ink) {
     let k = b.size.width / 16.0;
     let at = |&(x, y): &(f32, f32)| b.origin + point(k * x, k * y);
     // Matita a 45°, punta in basso a sinistra, con la ghiera vicino al cappuccio.
@@ -577,7 +577,7 @@ fn draw_icon(b: Bounds<Pixels>, window: &mut Window, icon: Icon, color: u32) {
     }
 }
 
-fn dot(window: &mut Window, c: Point<Pixels>, r: f32, color: u32) {
+fn dot(window: &mut Window, c: Point<Pixels>, r: f32, color: Ink) {
     let b = Bounds::new(c - point(px(r), px(r)), size(px(r * 2.0), px(r * 2.0)));
     window.paint_quad(fill(b, col(color)).corner_radii(px(r)));
 }
@@ -593,7 +593,7 @@ pub fn icon_button(
     on_press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let label: SharedString = label.into();
-    let over = |shown: bool, color: u32| {
+    let over = |shown: bool, color: Ink| {
         div()
             .absolute()
             .inset_0()
@@ -682,7 +682,7 @@ pub fn section(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     size: f32,
-    ink: u32,
+    ink: Ink,
     open: bool,
     on_press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
@@ -870,7 +870,7 @@ pub fn field(state: &Entity<InputState>, name: impl Into<SharedString>, hidden: 
         .px(u(11.0))
         .py(px(0.0))
         .rounded(px(9.0))
-        .bg(col(FIELD))
+        .bg(col(WRITE))
         .text_size(u(14.5))
         .line_height(u(row_height(14.5)))
         .flex_shrink_0();
@@ -912,7 +912,7 @@ pub fn mono_area(
         .px(u(3.0))
         .py(u(3.0))
         .rounded(px(9.0))
-        .bg(col(FIELD))
+        .bg(col(WRITE))
         .font_family(MONO)
         .text_size(u(13.5))
         .line_height(u(16.0))
@@ -941,7 +941,7 @@ fn wrapped_rows(text: &str, width: usize) -> usize {
 /// Ciò che dice che un elenco continua oltre il bordo: un velo in alto e in basso e, con il puntatore sopra, il filo
 /// della barra di scorrimento. Va steso sopra l'elenco; `bg` è il colore su cui sta. Si disegna dopo di lui, quando si
 /// sa fin dove è scorso.
-pub fn edges(scroll: &ScrollHandle, bg: u32) -> Canvas<Hitbox> {
+pub fn edges(scroll: &ScrollHandle, bg: Ink) -> Canvas<Hitbox> {
     let scroll = scroll.clone();
     canvas(
         |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
@@ -1255,6 +1255,6 @@ mod tests {
 
     #[test]
     fn il_fondo_delle_etichette_e_scuro_ma_colorato() {
-        assert_eq!(wash(SUCCESS), 0x233a31);
+        assert_eq!(wash(SUCCESS), Ink::Hex(0x233a31));
     }
 }
