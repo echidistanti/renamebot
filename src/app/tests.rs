@@ -316,6 +316,8 @@ fn aspetto_e_colore_si_scelgono_dalle_opzioni(cx: &mut TestAppContext) {
     stage.click(("mode", 1usize));
     assert_eq!(stage.ask(|app| app.config.mode), Mode::Light);
     assert!(!crate::skin::is_dark());
+    stage.click(("accent", 2usize));
+    assert_eq!(stage.ask(|app| app.config.accent), Accent::Violet);
 }
 
 #[gpui_kit::test]

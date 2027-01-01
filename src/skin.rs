@@ -19,9 +19,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Bounds, BoxShadow, ClickEvent, ClipboardEntry,
     Decorations, DefiniteLength, Div, ElementId, Empty, ExternalPaths, Hsla, MouseButton,
-    PathBuilder, Pixels, Point, Rems, Role, SharedString, Stateful, TextRun, Window,
-    WindowAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions, canvas,
-    div, font, point, px, relative, rems, rgb, size,
+    PathBuilder, Pixels, Point, Rems, Role, SharedString, Stateful, TestSupportExt as _, TextRun,
+    Window, WindowAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions,
+    canvas, div, font, point, px, relative, rems, rgb, size,
 };
 use renamebot::look::{Accent, Mode};
 use std::cell::Cell;
@@ -729,6 +729,7 @@ pub fn swatches(
                         .rounded_full()
                         .bg(col(Ink::Hex(accent.shades().fill_hover))),
                 )
+                .test_support()
                 .a11y_disabled(false)
                 .into_any_element()
         });
