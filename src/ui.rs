@@ -31,6 +31,8 @@ use std::rc::Rc;
 
 /// Contorno leggero di caselle, campi e menu a tendina: si vedono anche sul fondo delle card.
 const EDGE: Ink = Ink::Pair(0x4a4f54, 0xa9aeb3);
+/// Il fondo di un campo in cui si scrive: bianco nell'aspetto chiaro, dove il grigio lo farebbe sembrare spento.
+const WRITE: Ink = Ink::Pair(0x34383b, 0xffffff);
 /// Un testo in evidenza: più netto, non più spesso.
 pub const STRONG: Ink = Ink::Pair(0xffffff, 0x000000);
 
@@ -454,11 +456,12 @@ pub fn floating(width: f32) -> Div {
 
 /// Il fondo di un'etichetta colorata: il suo colore diluito nel fondo della finestra.
 fn wash(color: Ink) -> Ink {
-    Ink::Hex(mix(
-        BG.hex(),
-        color.hex(),
-        if skin::is_dark() { 0.18 } else { 0.1 },
-    ))
+    let (ground, part) = if skin::is_dark() {
+        (BG, 0.18)
+    } else {
+        (CARD, 0.14)
+    };
+    Ink::Hex(mix(ground.hex(), color.hex(), part))
 }
 
 /// Una breve etichetta su una capsula colorata: lo stato di un file, un conteggio.
@@ -871,7 +874,7 @@ pub fn field(state: &Entity<InputState>, name: impl Into<SharedString>, hidden: 
         .px(u(11.0))
         .py(px(0.0))
         .rounded(px(9.0))
-        .bg(col(FIELD))
+        .bg(col(WRITE))
         .text_size(u(14.5))
         .line_height(u(row_height(14.5)))
         .flex_shrink_0();
@@ -913,7 +916,7 @@ pub fn mono_area(
         .px(u(3.0))
         .py(u(3.0))
         .rounded(px(9.0))
-        .bg(col(FIELD))
+        .bg(col(WRITE))
         .font_family(MONO)
         .text_size(u(13.5))
         .line_height(u(16.0))

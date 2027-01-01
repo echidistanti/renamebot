@@ -162,7 +162,7 @@ impl App {
             .child(ui::space(12.0))
             .child(
                 v_flex()
-                    .gap(u(10.0))
+                    .gap(u(7.0))
                     .child(form_row(muted(tr(l, "ui_lang")), ui_lang.w(u(220.0))))
                     .child(form_row(muted(tr(l, "mode")), mode))
                     .child(form_row(muted(tr(l, "accent")), accent))
@@ -189,7 +189,7 @@ impl App {
             .child(ui::space(10.0))
             .child(
                 v_flex()
-                    .gap(u(10.0))
+                    .gap(u(7.0))
                     .child(key(&self.inputs.os_key, "os_key", true))
                     .child(key(&self.inputs.os_user, "os_user", false))
                     .child(key(&self.inputs.os_pass, "os_pass", true)),
