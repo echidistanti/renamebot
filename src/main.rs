@@ -23,7 +23,8 @@ fn main() {
         .with_assets(icons::AppAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            ui::apply(1.0, cx);
+            let saved = app::Saved::load();
+            saved.dress(cx);
             ui::fonts(cx);
             app::bind_keys(cx);
             #[cfg(target_os = "macos")]
@@ -49,7 +50,7 @@ fn main() {
                 {
                     window.resize(size(px(START[0]), px(START[1])));
                 }
-                cx.new(|cx| app::App::new(app::Saved::load(), open, window, cx))
+                cx.new(|cx| app::App::new(saved, open, window, cx))
             });
             cx.spawn(async move |cx| {
                 if let Err(e) = window.await {

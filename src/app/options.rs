@@ -3,6 +3,7 @@
 
 use super::App;
 use super::side::chosen;
+use crate::skin;
 use crate::ui::{self, Entry, MUTED, STRONG, muted, u};
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{GlobalState, h_flex, v_flex};
@@ -12,6 +13,7 @@ use gpui_kit::{
 };
 use renamebot::config::Provider;
 use renamebot::i18n::{Lang, tr};
+use renamebot::look::Mode;
 use renamebot::metadata;
 
 /// Le due colonne delle opzioni: le etichette, e lo spazio prima dei campi.
@@ -75,6 +77,37 @@ impl App {
             window,
             cx,
         );
+        let mode = ui::segmented(
+            "mode",
+            &[
+                tr(l, "mode_system"),
+                tr(l, "mode_light"),
+                tr(l, "mode_dark"),
+            ],
+            Mode::ALL
+                .iter()
+                .position(|m| *m == self.config.mode)
+                .unwrap_or(0),
+            chosen(cx.entity().downgrade(), |app, n, _, cx| {
+                app.config.mode = Mode::ALL[n];
+                app.save_config();
+                app.dress(cx);
+            }),
+        );
+        let app = cx.entity().downgrade();
+        let accent = skin::swatches(
+            "accent",
+            tr(l, "accents").split(' '),
+            self.config.accent,
+            move |accent, _, cx| {
+                app.update(cx, |app, cx| {
+                    app.config.accent = accent;
+                    app.save_config();
+                    app.dress(cx);
+                })
+                .ok();
+            },
+        );
         let provider = ui::combo(
             "provider",
             tr(l, "provider"),
@@ -131,6 +164,8 @@ impl App {
                 v_flex()
                     .gap(u(10.0))
                     .child(form_row(muted(tr(l, "ui_lang")), ui_lang.w(u(220.0))))
+                    .child(form_row(muted(tr(l, "mode")), mode))
+                    .child(form_row(muted(tr(l, "accent")), accent))
                     .child(form_row(muted(tr(l, "provider")), provider.w(u(220.0))))
                     .when(fallback, |s| {
                         s.child(form_row(div(), fine(tr(l, "provider_fallback"))))
@@ -181,9 +216,17 @@ impl App {
 
         let panel = Self::take_files(card.id("options-panel"), cx)
             .flex_shrink_0()
+            // In una finestra bassa il pannello la riempie, e il resto si raggiunge scorrendo.
+            .max_h_full()
+            .overflow_y_scroll()
             .occlude()
             .shadow(vec![
-                BoxShadow::new(px(0.0), px(6.0), black().opacity(0.5)).blur_radius(px(24.0)),
+                BoxShadow::new(
+                    px(0.0),
+                    px(6.0),
+                    black().opacity(if skin::is_dark() { 0.5 } else { 0.25 }),
+                )
+                .blur_radius(px(24.0)),
             ])
             .on_mouse_down_out(cx.listener(|app, e: &MouseDownEvent, _, cx| {
                 // Non quando il clic riguarda un menu aperto, che sta sopra il pannello, né quando è sul pulsante

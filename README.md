@@ -60,7 +60,7 @@ Drop a season or a folder of films on the window. The current names are on the l
 <p align="center">
   <img src="docs/query.png" width="48%" alt="Twin Peaks searched again with a title typed by hand, next to the other series">
   &nbsp;
-  <img src="docs/options.png" width="48%" alt="The Options panel: languages, series database, TMDB and OpenSubtitles keys">
+  <img src="docs/options.png" width="48%" alt="The Options panel: appearance and colour, languages, series database, TMDB and OpenSubtitles keys">
 </p>
 
 <sub>Screenshots are taken on Linux, with made-up file names. The window looks the same on Windows; on macOS it keeps the system's frame and buttons.</sub>
@@ -133,6 +133,8 @@ The left column follows the work: what the files are, how to name them, where to
 | `Esc` | close *Options*, the pencil dialog or the title search |
 | `Enter` | in the pencil dialog, apply |
 | `Tab` | move between controls; a button with the focus has a teal ring |
+
+*Appearance* follows the system, light or dark, and changes along with it; *Light* and *Dark* keep the window as you want it. *Colour* picks the accent from seven: teal, which is RenameBot's own, blue, violet, magenta, red, green and graphite.
 
 *Options* saves every change as you make it and closes with ✕, `Esc`, `Ctrl+,` or a click outside. Changing the TMDB key, the series database or the title language searches again by itself.
 
@@ -215,7 +217,7 @@ Free OpenSubtitles accounts have a daily download limit; RenameBot says so when 
 | `src/template.rs`, `mask.rs`, `guess.rs` | name formats, masks, recognising names |
 | `src/plan.rs`, `ops.rs` | the preview and its conflicts; moving, copying, linked files, undo history |
 | `src/metadata.rs`, `subs.rs`, `http.rs` | TMDB and TVmaze; OpenSubtitles; HTTP with the disk cache |
-| `src/config.rs`, `i18n.rs`, `error.rs`, `fsx.rs` | settings and presets; every text in Italian and English; errors; safe file writes |
+| `src/config.rs`, `look.rs`, `i18n.rs`, `error.rs`, `fsx.rs` | settings and presets; light or dark, and the accents; every text in Italian and English; errors; safe file writes |
 | `assets/`, `docs/` | the icon (SVG source, PNG, ICO) and the fonts; screenshots |
 | `packaging/`, `build.rs` | Inno Setup script; the AppImage script and desktop entry; the Mac app script and `Info.plist`; the exe icon |
 | `.github/` | CI, release and screenshot workflows; the script that drives the screenshots |

@@ -2,7 +2,7 @@
 //! incolla il testo e Ctrl+Z annulla ciò che si è scritto.
 
 use super::{App, Pick, View};
-use crate::{skin, ui};
+use crate::skin;
 use gpui_kit::{Context, Focusable as _, KeyBinding, NoAction, Window};
 
 gpui_kit::actions!(
@@ -161,8 +161,7 @@ impl App {
 
     fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
         self.zoom = (zoom.clamp(0.2, 5.0) * 10.0).round() / 10.0;
-        ui::apply(self.zoom, cx);
-        cx.notify();
+        self.dress(cx);
     }
 
     pub(super) fn on_zoom_in(&mut self, _: &ZoomIn, _: &mut Window, cx: &mut Context<Self>) {

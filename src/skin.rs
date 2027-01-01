@@ -1,6 +1,6 @@
 //! The look shared by Pressa, Stiva and RenameBot: colours, text sizes and the controls the component library does not
-//! draw the way these windows want. This file is the same in the three repositories; what tells the apps apart, the
-//! accent colour and the mark in the title bar, is in `brand.rs`.
+//! draw the way these windows want. This file is the same in the three repositories; what tells the apps apart is in
+//! `look.rs`, the accent colour, and in `brand.rs`, the mark in the title bar.
 #![allow(dead_code)]
 
 use crate::brand;
@@ -19,35 +19,98 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Bounds, BoxShadow, ClickEvent, ClipboardEntry,
     Decorations, DefiniteLength, Div, ElementId, Empty, ExternalPaths, Hsla, MouseButton,
-    PathBuilder, Pixels, Point, Rems, Role, SharedString, Stateful, TextRun, Window, WindowBounds,
-    WindowControlArea, WindowDecorations, WindowOptions, canvas, div, font, point, px, relative,
-    rems, rgb, size,
+    PathBuilder, Pixels, Point, Rems, Role, SharedString, Stateful, TextRun, Window,
+    WindowAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions, canvas,
+    div, font, point, px, relative, rems, rgb, size,
 };
+use renamebot::look::{Accent, Mode};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-pub const BG: u32 = 0x1a1c1e;
-pub const PANEL: u32 = 0x222527;
-pub const CARD: u32 = 0x2a2d30;
-pub const FIELD: u32 = 0x34383b;
+/// A colour by what it is for; `col` says which one that is in the look in use.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Ink {
+    /// The same in every look.
+    Hex(u32),
+    /// In the dark window, and in the light one.
+    Pair(u32, u32),
+    Accent,
+    AccentFill,
+    AccentFillHover,
+    AccentText,
+    AccentDim,
+    AccentDimHover,
+}
+
+/// The look in use. The window is drawn on one thread, the one that calls `apply`.
+#[derive(Clone, Copy)]
+struct Look {
+    dark: bool,
+    accent: Accent,
+}
+
+thread_local! {
+    static LOOK: Cell<Look> = Cell::new(Look { dark: true, accent: Accent::default() });
+}
+
+impl Ink {
+    pub fn hex(self) -> u32 {
+        let Look { dark, accent } = LOOK.get();
+        let (shades, side) = (accent.shades(), usize::from(!dark));
+        match self {
+            Self::Hex(hex) => hex,
+            Self::Pair(on_dark, on_light) => [on_dark, on_light][side],
+            Self::Accent => shades.line,
+            Self::AccentFill => shades.fill,
+            Self::AccentFillHover => shades.fill_hover,
+            Self::AccentText => shades.text[side],
+            Self::AccentDim => shades.dim[side],
+            Self::AccentDimHover => mix(shades.dim[side], shades.text[side], 0.08),
+        }
+    }
+}
+
+/// `a` with a part of `b` in it, from 0 to 1.
+pub fn mix(a: u32, b: u32, part: f32) -> u32 {
+    [16, 8, 0].into_iter().fold(0, |hex, shift| {
+        let [a, b] = [a, b].map(|c| ((c >> shift) & 0xff) as f32);
+        hex | (((a * (1.0 - part) + b * part) as u32) << shift)
+    })
+}
+
+/// Whether the window is dark now.
+pub fn is_dark() -> bool {
+    LOOK.get().dark
+}
+
+pub const BG: Ink = Ink::Pair(0x1a1c1e, 0xecedee);
+pub const PANEL: Ink = Ink::Pair(0x222527, 0xf5f6f7);
+pub const CARD: Ink = Ink::Pair(0x2a2d30, 0xffffff);
+pub const FIELD: Ink = Ink::Pair(0x34383b, 0xe9ebed);
 /// The edge of a field, a checkbox or a slider: three to one against the card it sits on, so the control can be seen.
-pub const EDGE: u32 = 0x767b80;
-pub const LINE: u32 = 0x3b4044;
-pub const TEXT: u32 = 0xe8eaec;
-pub const MUTED: u32 = 0x9ba1a7;
-pub const TITLE: u32 = 0x0f1011;
-pub const ON_ACCENT: u32 = 0xffffff;
-pub const DANGER: u32 = 0xff6e6e;
-pub const DANGER_DIM: u32 = 0x412528;
-pub const DANGER_DIM_HOVER: u32 = 0x522e31;
+pub const EDGE: Ink = Ink::Pair(0x767b80, 0x868b90);
+pub const LINE: Ink = Ink::Pair(0x3b4044, 0xd3d7da);
+pub const TEXT: Ink = Ink::Pair(0xe8eaec, 0x1c1e20);
+pub const MUTED: Ink = Ink::Pair(0x9ba1a7, 0x555b61);
+pub const TITLE: Ink = Ink::Pair(0x0f1011, 0xe0e2e4);
+pub const ON_ACCENT: Ink = Ink::Hex(0xffffff);
+pub const DANGER: Ink = Ink::Pair(0xff6e6e, 0xa8201f);
+pub const DANGER_DIM: Ink = Ink::Pair(0x412528, 0xfbe2e1);
+pub const DANGER_DIM_HOVER: Ink = Ink::Pair(0x522e31, 0xf6d0cf);
 /// A finished job.
-pub const SUCCESS: u32 = 0x4ec38b;
+pub const SUCCESS: Ink = Ink::Pair(0x4ec38b, 0x11643c);
 /// Something to look at that is not an error.
-pub const WARN: u32 = 0xe3a63c;
-pub const HOVER: u32 = 0x42474c;
-pub const PRESSED: u32 = 0x4c5258;
+pub const WARN: Ink = Ink::Pair(0xe3a63c, 0x784d00);
+pub const HOVER: Ink = Ink::Pair(0x42474c, 0xdcdfe2);
+pub const PRESSED: Ink = Ink::Pair(0x4c5258, 0xcdd1d5);
+pub const ACCENT: Ink = Ink::Accent;
+pub const ACCENT_FILL: Ink = Ink::AccentFill;
+pub const ACCENT_FILL_HOVER: Ink = Ink::AccentFillHover;
+pub const ACCENT_TEXT: Ink = Ink::AccentText;
+pub const ACCENT_DIM: Ink = Ink::AccentDim;
+pub const ACCENT_DIM_HOVER: Ink = Ink::AccentDimHover;
 
 /// The five sizes of text: the fine print, the secondary line, the text of the window, a title in a card or a
 /// question, and the heading of a page.
@@ -60,8 +123,8 @@ pub const T_HEADING: f32 = 20.0;
 /// The size of text the library calls one rem.
 const REM: f32 = 16.0;
 
-pub fn col(hex: u32) -> Hsla {
-    rgb(hex).into()
+pub fn col(ink: Ink) -> Hsla {
+    rgb(ink.hex()).into()
 }
 
 /// A length that follows the zoom of the window. `u(12.0)` is 12 pixels at 100%.
@@ -69,11 +132,22 @@ pub fn u(pixels: f32) -> Rems {
     rems(pixels / REM)
 }
 
-/// Dresses the library in the colours of the app, dark whatever the system says, at `zoom` (1.0 is 100%). Called once
-/// after `gpui_kit::init` and again whenever the zoom changes.
-pub fn apply(zoom: f32, cx: &mut App) {
-    if !cx.theme().is_dark() {
-        Theme::change(ThemeMode::Dark, None, cx);
+/// Dresses the library in the colours of the app, at `zoom` (1.0 is 100%). Called once after `gpui_kit::init` and again
+/// whenever the zoom, the choices of the user or the appearance of the system change.
+pub fn apply(mode: Mode, accent: Accent, zoom: f32, cx: &mut App) {
+    let system = matches!(
+        cx.window_appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    );
+    let dark = mode.dark(system);
+    LOOK.set(Look { dark, accent });
+    if cx.theme().is_dark() != dark {
+        let mode = if dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        };
+        Theme::change(mode, None, cx);
     }
     Theme::update(cx, |t| {
         t.font_size = px(REM * zoom);
@@ -87,25 +161,25 @@ pub fn apply(zoom: f32, cx: &mut App) {
         t.border = col(LINE);
         t.window_border = col(LINE);
         t.input = col(EDGE);
-        t.ring = col(brand::ACCENT_TEXT);
+        t.ring = col(ACCENT_TEXT);
         t.caret = col(TEXT);
-        t.selection = col(brand::ACCENT).opacity(0.45);
+        t.selection = col(ACCENT).opacity(if dark { 0.45 } else { 0.3 });
         t.muted = col(FIELD);
         t.muted_foreground = col(MUTED);
         t.accent = col(HOVER);
         t.accent_foreground = col(TEXT);
         t.popover = col(PANEL);
         t.popover_foreground = col(TEXT);
-        t.link = col(brand::ACCENT_TEXT);
+        t.link = col(ACCENT_TEXT);
         t.link_hover = col(TEXT);
         t.link_active = col(TEXT);
-        t.primary = col(brand::ACCENT_FILL);
-        t.primary_hover = col(brand::ACCENT_FILL_HOVER);
-        t.primary_active = col(brand::ACCENT_FILL);
+        t.primary = col(ACCENT_FILL);
+        t.primary_hover = col(ACCENT_FILL_HOVER);
+        t.primary_active = col(ACCENT_FILL);
         t.primary_foreground = col(ON_ACCENT);
-        t.button_primary = col(brand::ACCENT_FILL);
-        t.button_primary_hover = col(brand::ACCENT_FILL_HOVER);
-        t.button_primary_active = col(brand::ACCENT_FILL);
+        t.button_primary = col(ACCENT_FILL);
+        t.button_primary_hover = col(ACCENT_FILL_HOVER);
+        t.button_primary_active = col(ACCENT_FILL);
         t.button_primary_foreground = col(ON_ACCENT);
         t.secondary = col(FIELD);
         t.secondary_hover = col(HOVER);
@@ -120,8 +194,8 @@ pub fn apply(zoom: f32, cx: &mut App) {
         t.button_active = col(PRESSED);
         t.button_foreground = col(TEXT);
         // The close button of the title bar takes these three: the red Windows gives it.
-        t.danger = col(0xe81123);
-        t.danger_active = col(0xb80d1c);
+        t.danger = col(Ink::Hex(0xe81123));
+        t.danger_active = col(Ink::Hex(0xb80d1c));
         t.danger_foreground = col(ON_ACCENT);
         t.button_danger = col(DANGER_DIM);
         t.button_danger_hover = col(DANGER_DIM_HOVER);
@@ -129,19 +203,19 @@ pub fn apply(zoom: f32, cx: &mut App) {
         t.button_danger_foreground = col(DANGER);
         t.success = col(SUCCESS);
         t.warning = col(WARN);
-        t.progress_bar = col(brand::ACCENT);
-        t.slider_bar = col(brand::ACCENT);
+        t.progress_bar = col(ACCENT);
+        t.slider_bar = col(ACCENT);
         t.slider_thumb = col(TEXT);
         t.switch = col(FIELD);
         t.scrollbar = col(BG).opacity(0.0);
         t.scrollbar_thumb = col(PRESSED);
         t.scrollbar_thumb_hover = col(EDGE);
-        t.list_active = col(brand::ACCENT_DIM);
-        t.list_active_border = col(brand::ACCENT);
+        t.list_active = col(ACCENT_DIM);
+        t.list_active_border = col(ACCENT);
         t.list_hover = col(HOVER);
         t.title_bar = col(TITLE);
         t.title_bar_border = col(TITLE);
-        t.overlay = col(0x000000).opacity(0.5);
+        t.overlay = col(Ink::Hex(0x000000)).opacity(0.5);
     });
 }
 
@@ -311,10 +385,10 @@ fn caption_button(
     label: SharedString,
     act: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let hover = if icon == Caption::Close {
-        0xe81123
+    let (hover, ink) = if icon == Caption::Close {
+        (Ink::Hex(0xe81123), ON_ACCENT)
     } else {
-        0x2a2c2f
+        (Ink::Pair(0x2a2c2f, 0xcfd4d7), Ink::Pair(0xffffff, 0x000000))
     };
     let tip = label.clone();
     div()
@@ -327,7 +401,7 @@ fn caption_button(
         .text_color(col(MUTED))
         // Over the bar that drags the window: without this Windows would take a click here for a grab of the bar.
         .occlude()
-        .hover(move |s| s.bg(col(hover)).text_color(col(ON_ACCENT)))
+        .hover(move |s| s.bg(col(hover)).text_color(col(ink)))
         .when(cfg!(windows), |s| {
             s.window_control_area(match icon {
                 Caption::Minimize => WindowControlArea::Min,
@@ -350,7 +424,7 @@ fn caption_button(
             canvas(
                 |_, _, _| (),
                 move |b, _, window, _| {
-                    // Grey, and white under the pointer: the colour the button gives its text.
+                    // Grey, and stronger under the pointer: the colour the button gives its text.
                     let ink = window.text_style().color;
                     let k = f32::from(window.rem_size()) / REM;
                     let c = b.center();
@@ -387,7 +461,7 @@ fn caption_button(
 
 /// The outline that shows which control the keyboard has reached. A shadow, so it takes no room and moves nothing.
 fn ring() -> Vec<BoxShadow> {
-    vec![BoxShadow::new(px(0.0), px(0.0), col(brand::ACCENT_TEXT)).spread_radius(px(2.0))]
+    vec![BoxShadow::new(px(0.0), px(0.0), col(ACCENT_TEXT)).spread_radius(px(2.0))]
 }
 
 /// What every hand-made control starts from: a name and a role for a screen reader, a stop of the Tab key, and the
@@ -515,7 +589,7 @@ pub fn button(id: impl Into<ElementId>, face: impl Into<Face>, kind: Kind, cx: &
 }
 
 /// A plain line of the window's text in the given size and colour.
-pub fn text(s: impl Into<SharedString>, text_size: f32, color: u32) -> Div {
+pub fn text(s: impl Into<SharedString>, text_size: f32, color: Ink) -> Div {
     let s: SharedString = s.into();
     div()
         .text_size(u(text_size))
@@ -533,7 +607,7 @@ pub fn section(s: impl Into<SharedString>) -> Div {
 }
 
 /// A rounded box for one block of the window; `outline` draws its edge.
-pub fn card(outline: Option<u32>) -> Div {
+pub fn card(outline: Option<Ink>) -> Div {
     let edge = outline.map_or(col(CARD), col);
     v_flex()
         .w_full()
@@ -594,13 +668,13 @@ pub fn segmented(
             .rounded(px(7.0))
             .border_1()
             .border_color(if on {
-                col(brand::ACCENT)
+                col(ACCENT)
             } else {
                 col(FIELD).opacity(0.0)
             })
             .text_size(u(T_BODY))
-            .text_color(col(if on { brand::ACCENT_TEXT } else { TEXT }))
-            .when(on, |s| s.bg(col(brand::ACCENT_DIM)))
+            .text_color(col(if on { ACCENT_TEXT } else { TEXT }))
+            .when(on, |s| s.bg(col(ACCENT_DIM)))
             .when(enabled && !on, |s| {
                 s.hover(|s| s.bg(col(HOVER)))
                     .on_click(move |_, window, cx| pick(n, window, cx))
@@ -615,6 +689,50 @@ pub fn segmented(
         .bg(col(FIELD))
         .items_stretch()
         .children(parts)
+}
+
+/// The accents to choose from, as a row of dots: each a radio button named by its colour, which shows under the pointer
+/// too. `names` go as `Accent::ALL`.
+pub fn swatches(
+    id: &'static str,
+    names: impl IntoIterator<Item = &'static str>,
+    selected: Accent,
+    on_pick: impl Fn(Accent, &mut Window, &mut App) + 'static,
+) -> Div {
+    let on_pick = Rc::new(on_pick);
+    let dots = Accent::ALL
+        .into_iter()
+        .zip(names)
+        .enumerate()
+        .map(|(n, (accent, name))| {
+            let (on, pick) = (accent == selected, on_pick.clone());
+            control((id, n), Role::RadioButton, name, true)
+                .aria_selected(on)
+                .flex_shrink_0()
+                .size(u(28.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_2()
+                .border_color(if on {
+                    col(TEXT)
+                } else {
+                    col(TEXT).opacity(0.0)
+                })
+                .when(!on, |s| s.hover(|s| s.border_color(col(EDGE))))
+                .tooltip(move |window, cx| Tooltip::new(SharedString::from(name)).build(window, cx))
+                .on_click(move |_, window, cx| pick(accent, window, cx))
+                .child(
+                    div()
+                        .size(u(18.0))
+                        .rounded_full()
+                        .bg(col(Ink::Hex(accent.shades().fill_hover))),
+                )
+                .a11y_disabled(false)
+                .into_any_element()
+        });
+    h_flex().gap(u(4.0)).children(dots)
 }
 
 /// A choice shown as a card: its name and one line on what it makes. `mark` is a short word at the right of the name.
@@ -638,29 +756,19 @@ pub fn choice_card(
         .py(u(8.0))
         .rounded(px(10.0))
         .border_1()
-        .border_color(col(if selected { brand::ACCENT } else { FIELD }))
-        .bg(col(if selected { brand::ACCENT_DIM } else { FIELD }))
+        .border_color(col(if selected { ACCENT } else { FIELD }))
+        .bg(col(if selected { ACCENT_DIM } else { FIELD }))
         .when(enabled, |s| {
-            s.hover(move |s| {
-                s.bg(col(if selected {
-                    brand::ACCENT_DIM_HOVER
-                } else {
-                    HOVER
-                }))
-            })
+            s.hover(move |s| s.bg(col(if selected { ACCENT_DIM_HOVER } else { HOVER })))
         })
         .child(
             h_flex()
                 .gap(u(8.0))
                 .child(
-                    text(
-                        name,
-                        T_BODY,
-                        if selected { brand::ACCENT_TEXT } else { TEXT },
-                    )
-                    .flex_1()
-                    .min_w_0()
-                    .truncate(),
+                    text(name, T_BODY, if selected { ACCENT_TEXT } else { TEXT })
+                        .flex_1()
+                        .min_w_0()
+                        .truncate(),
                 )
                 .children(mark.map(|m| text(m, T_SMALL, WARN).flex_shrink_0())),
         )
@@ -741,7 +849,7 @@ pub fn tab(
         .px(u(10.0))
         .border_b_2()
         .border_color(if selected {
-            col(brand::ACCENT)
+            col(ACCENT)
         } else {
             col(EDGE).opacity(0.0)
         })
@@ -761,7 +869,7 @@ pub fn tab(
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .bg(col(brand::ACCENT_FILL))
+                    .bg(col(ACCENT_FILL))
                     .text_size(u(T_CAPTION))
                     .text_color(col(ON_ACCENT))
                     .child(count.to_string()),
@@ -780,7 +888,7 @@ pub fn tab_strip() -> Div {
 
 /// Thin progress bar. Without a fraction a short segment slides back and forth, or the whole track lights up when the
 /// system asks for less motion.
-pub fn bar(id: impl Into<ElementId>, fraction: Option<f32>, color: u32, cx: &App) -> Div {
+pub fn bar(id: impl Into<ElementId>, fraction: Option<f32>, color: Ink, cx: &App) -> Div {
     let track = div()
         .relative()
         .w_full()
@@ -819,7 +927,7 @@ pub fn bar(id: impl Into<ElementId>, fraction: Option<f32>, color: u32, cx: &App
 }
 
 /// A short word on a coloured capsule: the state of a file, a count.
-pub fn chip(label: impl Into<SharedString>, color: u32) -> Div {
+pub fn chip(label: impl Into<SharedString>, color: Ink) -> Div {
     text(label, 12.5, color)
         .flex_shrink_0()
         .px(u(9.0))
@@ -942,8 +1050,8 @@ pub fn drop_cover(label: impl Into<SharedString>) -> Div {
         .justify_center()
         .rounded(px(14.0))
         .border_2()
-        .border_color(col(brand::ACCENT))
-        .bg(col(brand::ACCENT_DIM).opacity(0.92))
+        .border_color(col(ACCENT))
+        .bg(col(ACCENT_DIM).opacity(0.92))
         // GPUI looks at the style for the group only on an element that listens to something itself.
         .drag_over::<ExternalPaths>(|s, _, _, _| s)
         .group_drag_over::<ExternalPaths>(DROP_GROUP, |s| s.visible())
@@ -978,7 +1086,7 @@ pub fn clipboard_files(cx: &App) -> Vec<PathBuf> {
 }
 
 /// A filled shape through `points`.
-pub fn polygon(window: &mut Window, points: &[Point<Pixels>], color: u32) {
+pub fn polygon(window: &mut Window, points: &[Point<Pixels>], color: Ink) {
     let mut path = PathBuilder::fill();
     path.add_polygon(points, true);
     if let Ok(path) = path.build() {
@@ -987,7 +1095,7 @@ pub fn polygon(window: &mut Window, points: &[Point<Pixels>], color: u32) {
 }
 
 /// A line `width` pixels thick through `points`.
-pub fn line(window: &mut Window, points: &[Point<Pixels>], width: f32, color: u32) {
+pub fn line(window: &mut Window, points: &[Point<Pixels>], width: f32, color: Ink) {
     stroke(window, points, width, col(color));
 }
 
@@ -997,5 +1105,72 @@ pub fn stroke(window: &mut Window, points: &[Point<Pixels>], width: f32, color: 
     path.add_polygon(points, false);
     if let Ok(path) = path.build() {
         window.paint_path(path, color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How much lighter one is than the other, as WCAG counts it.
+    fn contrast(a: u32, b: u32) -> f32 {
+        let light = |hex: u32| {
+            let [r, g, b] = [16, 8, 0].map(|shift| {
+                let v = ((hex >> shift) & 0xff) as f32 / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            });
+            0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+        };
+        let (a, b) = (light(a), light(b));
+        a.max(b) / a.min(b)
+    }
+
+    #[test]
+    fn every_look_can_be_read() {
+        for accent in Accent::ALL {
+            for dark in [true, false] {
+                LOOK.set(Look { dark, accent });
+                let read = [
+                    (TEXT, BG),
+                    (TEXT, CARD),
+                    (TEXT, FIELD),
+                    (TEXT, HOVER),
+                    (TEXT, ACCENT_DIM),
+                    (MUTED, BG),
+                    (MUTED, PANEL),
+                    (MUTED, CARD),
+                    (MUTED, FIELD),
+                    (MUTED, TITLE),
+                    (ON_ACCENT, ACCENT_FILL),
+                    (ON_ACCENT, ACCENT_FILL_HOVER),
+                    (ACCENT_TEXT, CARD),
+                    (ACCENT_TEXT, FIELD),
+                    (ACCENT_TEXT, ACCENT_DIM),
+                    (ACCENT_TEXT, ACCENT_DIM_HOVER),
+                    (DANGER, CARD),
+                    (DANGER, DANGER_DIM),
+                    (SUCCESS, CARD),
+                    (WARN, CARD),
+                ];
+                for (ink, ground) in read {
+                    let found = contrast(ink.hex(), ground.hex());
+                    assert!(
+                        found >= 4.5,
+                        "{ink:?} on {ground:?}: {found:.2} ({accent:?}, dark: {dark})"
+                    );
+                }
+                for (shape, ground) in [(EDGE, CARD), (ACCENT, CARD)] {
+                    let found = contrast(shape.hex(), ground.hex());
+                    assert!(
+                        found >= 3.0,
+                        "{shape:?} on {ground:?}: {found:.2} ({accent:?}, dark: {dark})"
+                    );
+                }
+            }
+        }
     }
 }

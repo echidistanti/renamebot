@@ -13,6 +13,7 @@ use gpui_kit::{
 };
 use renamebot::config::Config;
 use renamebot::i18n::{Lang, files_word, tr};
+use renamebot::look::{Accent, Mode};
 use std::path::PathBuf;
 use tempfile::TempDir;
 
@@ -46,7 +47,7 @@ impl<'a> Stage<'a> {
         };
         cx.update(|cx| {
             gpui_kit::init(cx);
-            ui::apply(1.0, cx);
+            ui::apply(Mode::Dark, Accent::default(), 1.0, cx);
             keys::bind(cx);
         });
         let mut app = None;
@@ -299,6 +300,22 @@ fn la_tab_segue_l_ordine_di_lettura(cx: &mut TestAppContext) {
         let at = met[from..].iter().position(|here| here == name);
         from += at.unwrap_or_else(|| panic!("«{name}» non è al suo posto in {met:?}")) + 1;
     }
+}
+
+#[gpui_kit::test]
+fn aspetto_e_colore_si_scelgono_dalle_opzioni(cx: &mut TestAppContext) {
+    let l = Lang::It;
+    let mut stage = Stage::new(cx, l, &[]);
+    stage.command(",");
+    let found = stage.controls();
+    for name in ["Sistema", "Chiaro", "Scuro", "Ottanio", "Grafite"] {
+        let want = (Role::RadioButton, name.to_string());
+        assert!(found.contains(&want), "«{name}» non c'è in {found:?}");
+    }
+    assert!(crate::skin::is_dark());
+    stage.click(("mode", 1usize));
+    assert_eq!(stage.ask(|app| app.config.mode), Mode::Light);
+    assert!(!crate::skin::is_dark());
 }
 
 #[gpui_kit::test]

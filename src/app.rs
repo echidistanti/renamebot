@@ -14,6 +14,7 @@ mod window;
 
 pub use keys::bind as bind_keys;
 
+use crate::ui;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{Bounds, Context, Entity, FocusHandle, Pixels, ScrollHandle, Subscription, Window};
@@ -294,9 +295,20 @@ impl Saved {
             history_path,
         }
     }
+
+    /// I colori scelti, prima che ci sia una finestra.
+    pub fn dress(&self, cx: &mut gpui_kit::App) {
+        ui::apply(self.config.mode, self.config.accent, 1.0, cx);
+    }
 }
 
 impl App {
+    /// Rimette i colori: dopo una scelta, un cambio di zoom o dell'aspetto del sistema.
+    fn dress(&self, cx: &mut Context<Self>) {
+        ui::apply(self.config.mode, self.config.accent, self.zoom, cx);
+        cx.notify();
+    }
+
     pub fn new(
         saved: Saved,
         open: Vec<PathBuf>,
@@ -329,6 +341,7 @@ impl App {
             me.update(cx, |app, _| app.save_config()).ok();
             true
         });
+        subscriptions.push(cx.observe_window_appearance(window, |app, _, cx| app.dress(cx)));
         subscriptions.push(cx.on_app_quit(|app, _| {
             app.save_config();
             async {}

@@ -330,6 +330,15 @@ pub fn tr(lang: Lang, key: &'static str) -> &'static str {
         ),
         // Opzioni
         "ui_lang" => ("Lingua dell'interfaccia", "Interface language"),
+        "mode" => ("Aspetto", "Appearance"),
+        "mode_system" => ("Sistema", "System"),
+        "mode_light" => ("Chiaro", "Light"),
+        "mode_dark" => ("Scuro", "Dark"),
+        "accent" => ("Colore", "Colour"),
+        "accents" => (
+            "Ottanio Blu Viola Magenta Rosso Verde Grafite",
+            "Teal Blue Violet Magenta Red Green Graphite",
+        ),
         "provider" => ("Database delle serie", "Series database"),
         "meta_lang" => ("Lingua dei titoli", "Title language"),
         "tmdb_key" => ("Chiave API TMDB", "TMDB API key"),

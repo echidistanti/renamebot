@@ -27,10 +27,11 @@ click() { xdotool mousemove $(($1 + edge)) $(($2 + edge)) sleep 0.3 click 1; }
 typing() { ctrl a; xdotool type --delay 40 "$1"; }
 # Ctrl tenuto a parte: con "key ctrl+a" i tasti arrivano tutti insieme e la finestra può non vederlo.
 ctrl() { xdotool keydown ctrl sleep 0.2 key "$1" sleep 0.2 keyup ctrl; sleep 0.5; }
-# $1: dati online (true o false); poi i file da aprire.
+# $1: dati online (true o false); poi i file da aprire. Aspetto e colore in $look e $accent.
+look=dark accent=teal
 open_app() {
     pkill -x renamebot && sleep 1 || true
-    printf '{"ui_lang":"en","meta_lang":"en","online":%s}\n' "$1" > "$conf/config.json"
+    printf '{"ui_lang":"en","meta_lang":"en","online":%s,"mode":"%s","accent":"%s"}\n' "$1" "$look" "$accent" > "$conf/config.json"
     shift
     "$bin" "$@" &
     sleep 25
@@ -75,3 +76,14 @@ shot edit
 click 755 562 # Cancel
 click 587 185 # "5 to review"
 shot preview
+
+# L'aspetto chiaro, con il colore di casa e con un altro.
+look=light
+open_app false "${names[@]/#/$films/}"
+shot light
+ctrl comma
+shot light-options
+accent=violet
+open_app false "${names[@]/#/$films/}"
+ctrl comma
+shot light-violet
