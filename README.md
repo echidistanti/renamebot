@@ -240,7 +240,7 @@ On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontco
 **GitHub does the heavy lifting.**
 
 - `ci.yml` runs Clippy and the tests on Linux, Windows and macOS on every pull request and every push to `main`. It also builds the AppImage, the Windows exe and the Mac app as a release does, starts the AppImage and the Mac app, and keeps all three for a week as artifacts.
-- `release.yml` (*Actions → Release → Run workflow*, with the version) builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the zip on Windows, the AppImage with its `.zsync` file on Ubuntu 22.04, and the Mac app on an Apple Silicon runner, and attaches everything to a draft release. Publishing the draft creates the tag.
+- `release.yml` (*Actions → Release → Run workflow*, with the version) builds the Windows exe, the [Inno Setup](https://jrsoftware.org/isinfo.php) installer and the 7z on Windows, the AppImage with its `.zsync` file on Ubuntu 22.04, and the Mac app on an Apple Silicon runner, and attaches everything to a draft release. Publishing the draft creates the tag.
 - `screenshots.yml` (*Actions → Screenshots → Run workflow*) starts RenameBot on a virtual display with made-up files, drives it with `xdotool` through `.github/screenshots.sh`, and keeps the images for a week, ready to copy into `docs/`.
 
 ## Contributing
