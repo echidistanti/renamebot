@@ -5,6 +5,7 @@
 
 use crate::brand;
 use crate::icons::Glyph;
+use crate::look::{Accent, Mode};
 #[allow(unused_imports)]
 pub use gpui_kit::base::A11yDisabledExt;
 use gpui_kit::component::{
@@ -23,7 +24,6 @@ use gpui_kit::{
     Window, WindowAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions,
     canvas, div, font, point, px, relative, rems, rgb, size,
 };
-use renamebot::look::{Accent, Mode};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -80,6 +80,11 @@ pub fn mix(a: u32, b: u32, part: f32) -> u32 {
     })
 }
 
+/// How strong a shadow is: on a light window the one of the dark look would be a stain.
+pub fn shade(dark: f32) -> Hsla {
+    col(Ink::Hex(0)).opacity(if is_dark() { dark } else { dark / 2.0 })
+}
+
 /// Whether the window is dark now.
 pub fn is_dark() -> bool {
     LOOK.get().dark
@@ -93,6 +98,10 @@ pub const FIELD: Ink = Ink::Pair(0x34383b, 0xe9ebed);
 pub const EDGE: Ink = Ink::Pair(0x767b80, 0x868b90);
 pub const LINE: Ink = Ink::Pair(0x3b4044, 0xd3d7da);
 pub const TEXT: Ink = Ink::Pair(0xe8eaec, 0x1c1e20);
+/// A title or a name: sharper than the text around it, not bolder.
+pub const STRONG: Ink = Ink::Pair(0xffffff, 0x000000);
+/// Behind what one writes in: white in the light look, where the grey of `FIELD` would make it look off.
+pub const WRITE: Ink = Ink::Pair(0x34383b, 0xffffff);
 pub const MUTED: Ink = Ink::Pair(0x9ba1a7, 0x555b61);
 pub const TITLE: Ink = Ink::Pair(0x0f1011, 0xe0e2e4);
 pub const ON_ACCENT: Ink = Ink::Hex(0xffffff);

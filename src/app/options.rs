@@ -8,9 +8,7 @@ use crate::ui::{self, Entry, MUTED, STRONG, muted, u};
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{GlobalState, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, BoxShadow, Context, Div, Entity, MouseDownEvent, Window, black, div, px,
-};
+use gpui_kit::{AnyElement, BoxShadow, Context, Div, Entity, MouseDownEvent, Window, div, px};
 use renamebot::config::Provider;
 use renamebot::i18n::{Lang, tr};
 use renamebot::look::Mode;
@@ -221,12 +219,7 @@ impl App {
             .overflow_y_scroll()
             .occlude()
             .shadow(vec![
-                BoxShadow::new(
-                    px(0.0),
-                    px(6.0),
-                    black().opacity(if skin::is_dark() { 0.5 } else { 0.25 }),
-                )
-                .blur_radius(px(24.0)),
+                BoxShadow::new(px(0.0), px(6.0), skin::shade(0.5)).blur_radius(px(24.0)),
             ])
             .on_mouse_down_out(cx.listener(|app, e: &MouseDownEvent, _, cx| {
                 // Non quando il clic riguarda un menu aperto, che sta sopra il pannello, né quando è sul pulsante

@@ -4,9 +4,9 @@
 //! pulsanti vengono da `icons.rs`.
 
 use crate::brand;
-use crate::skin::{self, A11yDisabledExt as _, Face, HOVER, ON_ACCENT, line, mix};
+use crate::skin::{self, A11yDisabledExt as _, Face, HOVER, ON_ACCENT, WRITE, line, mix};
 pub use crate::skin::{
-    BG, CARD, DANGER, FIELD, Ink, LINE, MUTED, PANEL, SUCCESS, TEXT, WARN, col, control, u,
+    BG, CARD, DANGER, FIELD, Ink, LINE, MUTED, PANEL, STRONG, SUCCESS, TEXT, WARN, col, control, u,
 };
 use gpui_kit::base::{Popover, SelectableText};
 use gpui_kit::component::input::{Copy, Cut, Input, InputState, Paste, Textarea, TextareaState};
@@ -31,10 +31,6 @@ use std::rc::Rc;
 
 /// Contorno leggero di caselle, campi e menu a tendina: si vedono anche sul fondo delle card.
 const EDGE: Ink = Ink::Pair(0x4a4f54, 0xa9aeb3);
-/// Il fondo di un campo in cui si scrive: bianco nell'aspetto chiaro, dove il grigio lo farebbe sembrare spento.
-const WRITE: Ink = Ink::Pair(0x34383b, 0xffffff);
-/// Un testo in evidenza: più netto, non più spesso.
-pub const STRONG: Ink = Ink::Pair(0xffffff, 0x000000);
 
 /// Quanto è alta una riga di testo rispetto al suo corpo: dipende dal font del sistema (vedi `fonts`).
 const ROW_RATIO: f32 = if cfg!(windows) {

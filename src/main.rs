@@ -8,6 +8,7 @@ mod ui;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{Decorations, px, size};
+use renamebot::look;
 
 /// Misura di partenza e misura minima della finestra.
 const START: [f32; 2] = [1180.0, 760.0];

@@ -1,5 +1,5 @@
 //! What the user chooses of the look: light or dark, and the accent colour. The same in Pressa, Stiva and RenameBot, but
-//! for the accent that is the app's own, which stands first here and takes the place of the nearest one.
+//! for the app's own accent, which is the default and takes the place of the nearest one.
 
 use serde::{Deserialize, Serialize};
 
