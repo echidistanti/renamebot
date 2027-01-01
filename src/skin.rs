@@ -93,7 +93,7 @@ pub fn is_dark() -> bool {
 pub const BG: Ink = Ink::Pair(0x1a1c1e, 0xecedee);
 pub const PANEL: Ink = Ink::Pair(0x222527, 0xf5f6f7);
 pub const CARD: Ink = Ink::Pair(0x2a2d30, 0xffffff);
-pub const FIELD: Ink = Ink::Pair(0x34383b, 0xe9ebed);
+pub const FIELD: Ink = Ink::Pair(0x34383b, 0xdfe2e5);
 /// The edge of a field, a checkbox or a slider: three to one against the card it sits on, so the control can be seen.
 pub const EDGE: Ink = Ink::Pair(0x767b80, 0x868b90);
 pub const LINE: Ink = Ink::Pair(0x3b4044, 0xd3d7da);
@@ -112,8 +112,8 @@ pub const DANGER_DIM_HOVER: Ink = Ink::Pair(0x522e31, 0xf6d0cf);
 pub const SUCCESS: Ink = Ink::Pair(0x4ec38b, 0x11643c);
 /// Something to look at that is not an error.
 pub const WARN: Ink = Ink::Pair(0xe3a63c, 0x784d00);
-pub const HOVER: Ink = Ink::Pair(0x42474c, 0xdcdfe2);
-pub const PRESSED: Ink = Ink::Pair(0x4c5258, 0xcdd1d5);
+pub const HOVER: Ink = Ink::Pair(0x42474c, 0xd1d5d9);
+pub const PRESSED: Ink = Ink::Pair(0x4c5258, 0xc4c9ce);
 pub const ACCENT: Ink = Ink::Accent;
 pub const ACCENT_FILL: Ink = Ink::AccentFill;
 pub const ACCENT_FILL_HOVER: Ink = Ink::AccentFillHover;
