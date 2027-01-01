@@ -22,12 +22,12 @@ Preview first, undo any time, subtitles included. Written in Rust.</p>
 
 ### Download
 
-| | RenameBot 0.4.1 |
+| | RenameBot 0.5.0 |
 | --- | --- |
-| **Windows, installer (recommended)** | [RenameBot-0.4.1-setup.exe](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-setup.exe) |
-| **Windows, portable** | [RenameBot-0.4.1-windows-x64.7z](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-windows-x64.7z) |
-| **Linux, AppImage** | [RenameBot-0.4.1-x86_64.AppImage](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-x86_64.AppImage) |
-| **macOS, Apple Silicon** | [RenameBot-0.4.1-macos-arm64.zip](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-macos-arm64.zip) |
+| **Windows, installer (recommended)** | [RenameBot-0.5.0-setup.exe](https://github.com/echidistanti/renamebot/releases/download/v0.5.0/RenameBot-0.5.0-setup.exe) |
+| **Windows, portable** | [RenameBot-0.5.0-windows-x64.7z](https://github.com/echidistanti/renamebot/releases/download/v0.5.0/RenameBot-0.5.0-windows-x64.7z) |
+| **Linux, AppImage** | [RenameBot-0.5.0-x86_64.AppImage](https://github.com/echidistanti/renamebot/releases/download/v0.5.0/RenameBot-0.5.0-x86_64.AppImage) |
+| **macOS, Apple Silicon** | [RenameBot-0.5.0-macos-arm64.zip](https://github.com/echidistanti/renamebot/releases/download/v0.5.0/RenameBot-0.5.0-macos-arm64.zip) |
 
 [All releases](https://github.com/echidistanti/renamebot/releases) · [What each file does](#install) · [Requirements](#requirements) · [Name formats](#name-formats)
 
@@ -93,7 +93,7 @@ Media servers want films and episodes named and filed in a precise way; download
 A file downloaded with `curl` is not marked as coming from the internet, so macOS opens the app without the *Open Anyway* step. Paste this in the Terminal:
 
 ```sh
-v=0.4.1
+v=0.5.0
 curl -fLO "https://github.com/echidistanti/renamebot/releases/download/v$v/RenameBot-$v-macos-arm64.zip"
 ditto -x -k "RenameBot-$v-macos-arm64.zip" /Applications
 ```
