@@ -312,6 +312,7 @@ fn aspetto_e_colore_si_scelgono_dalle_opzioni(cx: &mut TestAppContext) {
         let want = (Role::RadioButton, name.to_string());
         assert!(found.contains(&want), "«{name}» non c'è in {found:?}");
     }
+    stage.click(("mode", 2usize));
     assert!(crate::skin::is_dark());
     stage.click(("mode", 1usize));
     assert_eq!(stage.ask(|app| app.config.mode), Mode::Light);
