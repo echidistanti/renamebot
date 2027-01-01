@@ -25,7 +25,7 @@ Preview first, undo any time, subtitles included. Written in Rust.</p>
 | | RenameBot 0.4.1 |
 | --- | --- |
 | **Windows, installer (recommended)** | [RenameBot-0.4.1-setup.exe](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-setup.exe) |
-| **Windows, portable** | [RenameBot-0.4.1-windows-x64.zip](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-windows-x64.zip) |
+| **Windows, portable** | [RenameBot-0.4.1-windows-x64.7z](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-windows-x64.7z) |
 | **Linux, AppImage** | [RenameBot-0.4.1-x86_64.AppImage](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-x86_64.AppImage) |
 | **macOS, Apple Silicon** | [RenameBot-0.4.1-macos-arm64.zip](https://github.com/echidistanti/renamebot/releases/download/v0.4.1/RenameBot-0.4.1-macos-arm64.zip) |
 
@@ -84,7 +84,7 @@ Media servers want films and episodes named and filed in a precise way; download
 | System | File | How |
 | --- | --- | --- |
 | **Windows** | `RenameBot-<version>-setup.exe` | Installer: for all users or just for you, Start menu entry, optional desktop shortcut. Uninstalling keeps your settings and undo history. |
-| | `RenameBot-<version>-windows-x64.zip` | Portable: a single `renamebot.exe`. |
+| | `RenameBot-<version>-windows-x64.7z` | Portable: a single `renamebot.exe`. Windows 11 opens the archive by itself, Windows 10 needs [7-Zip](https://www.7-zip.org). |
 | **Linux** | `RenameBot-<version>-x86_64.AppImage` | One file: `chmod +x` it and run it; nothing is installed. It carries its update information (`gh-releases-zsync`), so Gear Lever, AppImageUpdate and similar tools tell you when a newer release is out and download only what changed, reading the `.zsync` file beside it on the release. |
 | **macOS** | `RenameBot-<version>-macos-arm64.zip` | `RenameBot.app` for Apple Silicon (M1 and later). Unzip it and move `RenameBot.app` to *Applications*. It has no Apple developer signature, so the first start is refused: open *System Settings → Privacy & Security*, scroll to the line about RenameBot and press *Open Anyway*, once for each version. There is no update notice on macOS. |
 
@@ -231,8 +231,8 @@ cargo run -- ~/Downloads          # debug build, optionally with files or folder
 cargo test                        # the tests; no network needed
 cargo clippy --all-targets -- -D warnings
 cargo build --release             # target/release/renamebot(.exe)
-packaging/linux/build-appimage.sh 0.4.1  # on Linux, after cargo build --release: dist/RenameBot-0.4.1-x86_64.AppImage
-packaging/macos/build-app.sh 0.4.1       # on macOS, the same: dist/RenameBot-0.4.1-macos-arm64.zip
+packaging/linux/build-appimage.sh 0.5.0  # on Linux, after cargo build --release: dist/RenameBot-0.5.0-x86_64.AppImage
+packaging/macos/build-app.sh 0.5.0       # on macOS, the same: dist/RenameBot-0.5.0-macos-arm64.zip
 ```
 
 On Ubuntu, CI installs `libxkbcommon-dev`, `libxkbcommon-x11-dev` and `libfontconfig-dev` before building, and `zsync` to pack the AppImage. On a Mac the Xcode command line tools are enough. On Windows, the icon goes into the exe through `rc.exe` from the Windows SDK; without it the program builds anyway, without an icon.
